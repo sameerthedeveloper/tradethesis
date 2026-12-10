@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Starts and stops TradeThesis on this computer. Installed to ~/.tradethesis/bin.
+set -euo pipefail
+TT_HOME="$(cd "$(dirname "$0")/.." && pwd)"
+# shellcheck source=/dev/null
+source "$TT_HOME/config"    # PORT, NODE, TOOL_PATH, APPS_DIR
+APP="$TT_HOME/app"
+PID_FILE="$TT_HOME/server.pid"
+LOG="$TT_HOME/server.log"
+URL="http://127.0.0.1:$PORT"
+AGENT="$HOME/Library/LaunchAgents/com.tradethesis.menubar.plist"
+
+running() {
+  [ -f "$PID_FILE" ] || return 1
+  local pid; pid="$(cat "$PID_FILE")"
+  # The number could have been reused by another program, so check it is still our server.
+  kill -0 "$pid" 2>/dev/null && ps -o command= -p "$pid" | grep -q "next"
+}
+start() {
+  if running; then echo "Already running at $URL"; return; fi
+  if curl -s -o /dev/null -m 2 "$URL"; then echo "Port $PORT is used by another program. Change PORT in $TT_HOME/config." >&2; exit 1; fi
+  mkdir -p "$TT_HOME/data"
+  cd "$APP/apps/web"
+  PATH="$TOOL_PATH" ALGO_DATA_DIR="$TT_HOME/data" TRADETHESIS_ENV="$TT_HOME/keys.env" \
+    nohup "$NODE" "$APP/node_modules/next/dist/bin/next" start -H 127.0.0.1 -p "$PORT" >>"$LOG" 2>&1 &
+  echo $! >"$PID_FILE"
+  for _ in $(seq 1 60); do
+    if curl -s -o /dev/null -m 2 "$URL"; then echo "Running at $URL"; return; fi
+    sleep 0.5
+  done
+  echo "Did not start. See $LOG" >&2; exit 1
+}
+stop() {
+  if ! running; then rm -f "$PID_FILE"; echo "Not running"; return; fi
+  local pid; pid="$(cat "$PID_FILE")"
+  kill "$pid"
+  for _ in $(seq 1 20); do kill -0 "$pid" 2>/dev/null || break; sleep 0.25; done
+  rm -f "$PID_FILE"; echo "Stopped"
+}
+open_url() { if command -v open >/dev/null; then open "$1"; elif command -v xdg-open >/dev/null; then xdg-open "$1"; else echo "$1"; fi; }
+
+case "${1:-help}" in
+  start) start ;;
+  stop) stop ;;
+  restart) stop; start ;;
+  status) if running; then echo "Running at $URL"; else echo "Not running"; exit 1; fi ;;
+  open) running || start; open_url "$URL/app" ;;
+  logs) tail -n 60 "$LOG" ;;
+  keys) open_url "$TT_HOME/keys.env" ;;
+  uninstall)
+    stop
+    pkill -f "$APPS_DIR/TradeThesis.app/Contents/MacOS/TradeThesis" 2>/dev/null || true
+    rm -f "$AGENT"
+    rm -rf "$APPS_DIR/TradeThesis.app" "$TT_HOME/app" "$TT_HOME/bin" "$TT_HOME/config" "$TT_HOME/server.log"
+    echo "Removed. Your saved data and keys are still in $TT_HOME" ;;
+  *) echo "Usage: tradethesis {start|stop|restart|status|open|logs|keys|uninstall}" ;;
+esac

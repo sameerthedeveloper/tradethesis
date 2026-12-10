@@ -1,0 +1,11 @@
+import {existsSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+const root=fileURLToPath(new URL('../..',import.meta.url));
+// One .env.local at the top of the repo. On Vercel the variables come from the dashboard instead.
+// The installed desktop app keeps its keys outside the code, and points to them here.
+for(const file of [process.env.TRADETHESIS_ENV,root+'.env.local',root+'.env'])if(file&&existsSync(file))process.loadEnvFile(file);
+const config={outputFileTracingRoot:root,turbopack:{root},poweredByHeader:false,devIndicators:false,experimental:{cpus:2},async headers(){return [{source:'/:path*',headers:[
+ {key:'X-Content-Type-Options',value:'nosniff'},{key:'X-Frame-Options',value:'DENY'},
+ {key:'Referrer-Policy',value:'no-referrer'},{key:'Permissions-Policy',value:'camera=(), microphone=(), geolocation=()'}
+]}]}};
+export default config;
