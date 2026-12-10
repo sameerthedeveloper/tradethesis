@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Installs TradeThesis on this computer. One line:
-#   curl -fsSL https://raw.githubusercontent.com/sameerthedeveloper/tradethesis/main/install.sh | bash
+#   curl -fsSL https://tradethesis.cogniheim.com/install.sh | bash
 # Or, inside a downloaded copy:  ./install.sh
 set -euo pipefail
 

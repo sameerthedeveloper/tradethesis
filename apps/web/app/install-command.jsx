@@ -1,6 +1,6 @@
 'use client';
 import {useState} from 'react';
-export const command='curl -fsSL https://raw.githubusercontent.com/sameerthedeveloper/tradethesis/main/install.sh | bash';
+export const command='curl -fsSL https://tradethesis.cogniheim.com/install.sh | bash';
 export default function InstallCommand(){
  const [state,setState]=useState('Copy');
  async function copy(){
