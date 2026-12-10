@@ -1,18 +1,25 @@
 #!/usr/bin/env bash
-# Installs TradeThesis on this computer.
-#   From a downloaded copy:   ./install.sh
-#   Straight from GitHub:     TRADETHESIS_REPO=https://github.com/sameerthedeveloper/tradethesis.git bash install.sh
+# Installs TradeThesis on this computer. One line:
+#   curl -fsSL https://raw.githubusercontent.com/sameerthedeveloper/tradethesis/main/install.sh | bash
+# Or, inside a downloaded copy:  ./install.sh
 set -euo pipefail
 
+# Empty when the script arrives through a pipe; then the app is downloaded.
+SCRIPT="${BASH_SOURCE[0]:-}"
 TT_HOME="${TRADETHESIS_HOME:-$HOME/.tradethesis}"
 APPS_DIR="${TRADETHESIS_APPS:-$HOME/Applications}"
 PORT="${TRADETHESIS_PORT:-3737}"
 REPO="${TRADETHESIS_REPO:-}"
+ARCHIVE="${TRADETHESIS_ARCHIVE:-https://github.com/sameerthedeveloper/tradethesis/archive/refs/heads/main.tar.gz}"
 APP="$TT_HOME/app"
+TMP=""
+trap '[ -z "$TMP" ] || rm -rf "$TMP"' EXIT
 
 say() { printf '\033[1m▸ %s\033[0m\n' "$1"; }
 die() { printf '\033[31m✗ %s\033[0m\n' "$1" >&2; exit 1; }
 
+# Everything is inside main, so a half-downloaded script does nothing.
+main() {
 say "Checking your computer"
 command -v node >/dev/null || die "Node.js is needed (version 22 or newer). Get it from https://nodejs.org and run this again."
 [ "$(node -p 'process.versions.node.split(".")[0]')" -ge 22 ] || die "Node.js $(node -v) is too old. Version 22 or newer is needed."
@@ -20,13 +27,22 @@ command -v npm >/dev/null || die "npm is needed."
 command -v rsync >/dev/null || die "rsync is needed."
 command -v curl >/dev/null || die "curl is needed."
 
-SOURCE="$(cd "$(dirname "${BASH_SOURCE[0]:-.}")" && pwd)"
-if [ ! -f "$SOURCE/apps/web/package.json" ]; then
-  [ -n "$REPO" ] || die "Run this inside the TradeThesis folder, or set TRADETHESIS_REPO to its GitHub address."
-  command -v git >/dev/null || die "git is needed to download TradeThesis."
-  say "Downloading"
-  SOURCE="$(mktemp -d)/tradethesis"
-  git clone --depth 1 "$REPO" "$SOURCE"
+SOURCE=""
+if [ -n "$SCRIPT" ] && [ -f "$(dirname "$SCRIPT")/apps/web/package.json" ]; then
+  SOURCE="$(cd "$(dirname "$SCRIPT")" && pwd)"
+else
+  say "Downloading TradeThesis"
+  TMP="$(mktemp -d)"
+  SOURCE="$TMP/source"
+  if [ -n "$REPO" ]; then
+    command -v git >/dev/null || die "git is needed to download from $REPO."
+    git clone --quiet --depth 1 "$REPO" "$SOURCE"
+  else
+    curl -fsSL "$ARCHIVE" -o "$TMP/source.tar.gz" || die "Could not download TradeThesis. Check your internet connection, and that the GitHub repository is public."
+    mkdir -p "$SOURCE"
+    tar -xzf "$TMP/source.tar.gz" -C "$SOURCE" --strip-components=1
+  fi
+  [ -f "$SOURCE/apps/web/package.json" ] || die "The download does not look like TradeThesis."
 fi
 
 # Never overwrite a folder this installer did not create.
@@ -40,9 +56,9 @@ rsync -a --delete --exclude node_modules --exclude .next --exclude '.env*' --exc
 touch "$APP/.tradethesis-install"
 
 say "Installing packages (a few minutes the first time)"
-(cd "$APP" && npm install --no-fund --no-audit --loglevel=error)
+(cd "$APP" && npm install --no-fund --no-audit --loglevel=error </dev/null)
 say "Building"
-(cd "$APP" && npm run build >"$TT_HOME/build.log" 2>&1) || die "Build failed. See $TT_HOME/build.log"
+(cd "$APP" && npm run build >"$TT_HOME/build.log" 2>&1 </dev/null) || die "Build failed. See $TT_HOME/build.log"
 
 if [ ! -f "$TT_HOME/keys.env" ]; then
   (umask 077; cat >"$TT_HOME/keys.env" <<'KEYS'
@@ -105,3 +121,6 @@ else
   [ -n "${TRADETHESIS_NO_LAUNCH:-}" ] || "$TT_HOME/bin/tradethesis" open
 fi
 echo "  Remove it any time with: $TT_HOME/bin/tradethesis uninstall"
+}
+
+main "$@"

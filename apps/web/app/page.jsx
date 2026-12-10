@@ -1,41 +1,65 @@
 import Link from 'next/link';
 import ThesisDemo from './thesis-demo';
+import InstallCommand from './install-command';
+import MenuMock from './menu-mock';
 import './site.css';
 
+const tape=['/trade TCS 10000','Backtest RELIANCE, 10 shares, for a year','/news INFY','/scan SBIN, ITC, LT','/report HDFCBANK','/odds TATAPOWER 25000','/alerts SBIN above 900'];
 const desk=[
- ['Backtest in plain words','“Backtest TCS, 10 shares, for a year.” Rules are ranked on past data, then checked on days they never saw.'],
- ['Day-trade ticket','Entry, stop, target, share count, risk limits and replayed odds, with charges counted.'],
- ['Superchart','Candles, indicators, drawing tools and your own watchlist.'],
- ['Strategy builder','Set rules, test them, copy them out as TradingView Pine Script.'],
- ['PDF report','Backtests and price analysis for one stock, in a file you can keep.'],
- ['Dashboard','Your stock, your watchlist and your paper positions on one screen.']
+ ['wide','Ask in plain words','“Backtest TCS, 10 shares, for a year.” Rules are ranked on past data, then checked on days they never saw.','Backtest TCS, 10 shares, for a year.'],
+ ['','Day-trade ticket','Entry, stop, target, share count and risk limits, with charges counted.','/trade TCS 10000'],
+ ['','Superchart','Candles, indicators, drawing tools and your own watchlist.','RELIANCE · 15m'],
+ ['wide','Strategy builder','Set rules, test them, copy them out as TradingView Pine Script.','//@version=6'],
+ ['wide','A report you can keep','Backtests, price analysis, fundamentals and news for one stock, in one PDF.','/report RELIANCE']
 ];
-const steps=[['Say the idea','Type it the way you would tell a friend.'],['Test it','The app runs it on past prices and takes charges out of the result.'],['Read the verdict','Including when the answer is that it loses money.']];
+const steps=[
+ ['Paste the command','Open Terminal, paste, press return. It downloads and builds the app on your computer.'],
+ ['Find the icon','A small chart appears in your menu bar. Click it to open the lab.'],
+ ['Bring your AI','Already signed in to Claude Code or ChatGPT’s Codex? It is picked up. No new subscription.']
+];
 
 export default function Landing(){
  return <main className="site landing">
   <header className="masthead">
    <span className="brand">TradeThesis</span>
-   <nav><a href="#desk">What’s inside</a><a href="#limits">Limits</a><Link href="/login" className="btn small">Sign in</Link></nav>
+   <nav><a href="#try">Try it</a><a href="#desk">Inside</a><a href="#install">Install</a><Link href="/login" className="btn small">Sign in</Link></nav>
   </header>
 
   <section className="hero">
-   <p className="kicker">Paper trading research · Indian equities</p>
-   <h1>Every trade is a thesis.<br/><em>Test yours first.</em></h1>
-   <p className="lede">Write down why you would buy. See how that reason would have done, before any money is on it.</p>
-   <div className="cta"><Link href="/login" className="btn">Open the lab</Link><a href="#try" className="btn ghost">Try one below</a></div>
+   <div>
+    <p className="kicker">Paper trading lab for NSE · runs on your computer</p>
+    <h1>Every trade<br/>is a thesis.<br/><em>Test yours.</em></h1>
+    <p className="lede">Say why you would buy. See how that reason would have done, before any money is on it.</p>
+    <InstallCommand/>
+    <p className="needs">macOS or Linux · Node 22 or newer · free</p>
+   </div>
+   <MenuMock/>
   </section>
 
-  <ThesisDemo/>
+  <div className="tape" aria-hidden="true"><div>{[...tape,...tape].map((t,i)=><span key={i}>{t}</span>)}</div></div>
+
+  <section className="try">
+   <h2>Pick a thesis.<br/><em>Watch it get judged.</em></h2>
+   <ThesisDemo/>
+  </section>
 
   <section id="desk" className="desk">
    <h2>What is on the desk</h2>
-   <ul>{desk.map(([title,text])=><li key={title}><h3>{title}</h3><p>{text}</p></li>)}</ul>
+   <ul>{desk.map(([size,title,text,sample])=><li key={title} className={size}><code>{sample}</code><h3>{title}</h3><p>{text}</p></li>)}</ul>
   </section>
 
-  <section className="steps">
-   <h2>From hunch to verdict</h2>
+  <section className="yours">
+   <h2>Your computer.<br/>Your AI.<br/>Your keys.</h2>
+   <div>
+    <p>The lab runs on your own machine. Chats and strategies stay in your browser. It talks to Claude Code or ChatGPT through the sign-in you already have.</p>
+    <ul><li>Claude Code</li><li>ChatGPT</li><li>or no AI at all</li></ul>
+   </div>
+  </section>
+
+  <section id="install" className="steps">
+   <h2>Three steps, a few minutes</h2>
    <ol>{steps.map(([title,text])=><li key={title}><h3>{title}</h3><p>{text}</p></li>)}</ol>
+   <InstallCommand/>
   </section>
 
   <section id="limits" className="limits">
@@ -44,6 +68,6 @@ export default function Landing(){
    <p>Past results do not repeat on request. This is a practice tool, not investment advice.</p>
   </section>
 
-  <footer className="colophon"><span className="brand">TradeThesis</span><p>Paper only. Private workspace.</p><Link href="/login">Sign in</Link></footer>
+  <footer className="colophon"><span className="brand">TradeThesis</span><p>Paper only. Made for learning.</p><a href="https://github.com/sameerthedeveloper/tradethesis">GitHub</a></footer>
  </main>;
 }

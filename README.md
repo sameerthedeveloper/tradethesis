@@ -6,14 +6,12 @@ A local, paper-only chat application for Indian cash equities. It cannot place o
 Needs [Node.js](https://nodejs.org) 22 or newer. On a Mac, the menu bar icon also needs Apple's command line tools (`xcode-select --install`).
 
 ```bash
-git clone https://github.com/sameerthedeveloper/tradethesis.git tradethesis
-cd tradethesis
-./install.sh
+curl -fsSL https://raw.githubusercontent.com/sameerthedeveloper/tradethesis/main/install.sh | bash
 ```
 
 A chart icon appears in the menu bar: open the app, start or stop it, pick the AI, edit data keys, view the log, start at login, quit. It runs only on your computer (`127.0.0.1:3737`) and needs no login. On Linux there is no icon; use `~/.tradethesis/bin/tradethesis {open|start|stop|status|logs|keys|uninstall}`.
 
-Update by running `git pull && ./install.sh` again. Your data (`~/.tradethesis/data`) and keys (`~/.tradethesis/keys.env`) are kept.
+Update by running the same command again. Your data (`~/.tradethesis/data`) and keys (`~/.tradethesis/keys.env`) are kept.
 
 ## Use your own AI
 | AI | Set up once |
