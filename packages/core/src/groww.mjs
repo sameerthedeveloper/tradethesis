@@ -57,7 +57,18 @@ export async function instruments(){
  });
 }
 export async function match(symbol,exchange){const i=(await instruments()).find(i=>i.exchange===exchange&&i.trading_symbol===symbol);if(!i)throw Error('No exact '+exchange+' cash symbol; use Symbol Search.');return i;}
-export async function quote(i){const q=await remember('quote:'+i.groww_symbol,3000,()=>api('/v1/live-data/quote',{exchange:i.exchange,segment:'CASH',trading_symbol:i.trading_symbol}));return {price:q.last_price??q.ltp??null,asOf:q.last_trade_time??null,received:Date.now(),source:'Groww quote snapshot'};}
+// Groww sends ohlc as an object, or as text like "{open: 1,high: 2,low: 0.5,close: 1.5}".
+export function readOhlc(o){
+ if(typeof o==='string')o=Object.fromEntries([...o.matchAll(/(open|high|low|close)\s*:\s*([\d.]+)/g)].map(m=>[m[1],Number(m[2])]));
+ return {open:o?.open??null,high:o?.high??null,low:o?.low??null};
+}
+export function shapeQuote(q){
+ const price=q.last_price??q.ltp??null,change=q.day_change??null;
+ return {price,asOf:q.last_trade_time??null,received:Date.now(),source:'Groww quote snapshot',
+  change,changePct:q.day_change_perc??null,prevClose:price!=null&&change!=null?price-change:null,...readOhlc(q.ohlc),
+  volume:q.volume??null,high52:q.week_52_high??null,low52:q.week_52_low??null};
+}
+export async function quote(i){return shapeQuote(await remember('quote:'+i.groww_symbol,3000,()=>api('/v1/live-data/quote',{exchange:i.exchange,segment:'CASH',trading_symbol:i.trading_symbol})));}
 // Drop pre-open candles (09:00-09:14 IST) and any candle with a missing price, such as special-session auctions.
 export const inSession=r=>!(Array.isArray(r)&&(/[T ]09:(?:0\d|1[0-4])/.test(r[0])||r.slice(1,5).some(x=>x===null)));
 // Groww reports null volume for candles without it; count that as zero.
@@ -88,5 +99,45 @@ export async function history(i,from,to,interval){
    const payload=await api('/v1/historical/candles',{exchange:i.exchange,segment:'CASH',groww_symbol:i.groww_symbol,start_time:ist(at).slice(0,10)+' 09:15:00',end_time:ist(last).slice(0,10)+' 15:30:00',candle_interval:interval});
    if(!Array.isArray(payload.candles))throw Error('Unexpected Groww candle response'); rows.push(...(interval==='1day'?fillOpen(payload.candles):payload.candles.filter(inSession)).map(noVolume).map(trimSpike));
   }return rows;
+ });
+}
+
+// ---- Nifty options (read only) ----
+// Live expiries and lot size come from Groww's instrument file, so they never go stale in the code.
+export async function niftyContracts(){
+ return remember('nifty-contracts',3600000,async()=>{
+  const r=await fetch('https://growwapi-assets.groww.in/instruments/instrument.csv',{signal:AbortSignal.timeout(30000),redirect:'error'});
+  if(!r.ok)throw Error('Groww instrument master unavailable');
+  const lines=(await r.text()).split(/\r?\n/),h=csvLine(lines.shift()),col=k=>h.indexOf(k);
+  const [segment,exchange,under,expiry,lot,type]=['segment','exchange','underlying_symbol','expiry_date','lot_size','instrument_type'].map(col);
+  if([segment,exchange,under,expiry,lot,type].some(i=>i<0))throw Error('Unexpected Groww instrument schema');
+  const lots=new Map();
+  for(const line of lines){
+   if(!line.includes(',NIFTY,'))continue;
+   const a=csvLine(line);
+   if(a[exchange]==='NSE'&&a[segment]==='FNO'&&a[under]==='NIFTY'&&(a[type]==='CE'||a[type]==='PE'))lots.set(a[expiry],Number(a[lot]));
+  }
+  const today=ist(Date.now()).slice(0,10);
+  return [...lots].filter(([d])=>d>=today).sort(([a],[b])=>a.localeCompare(b)).map(([date,size])=>({date,lot:size}));
+ });
+}
+export async function niftyChain(expiry){
+ return remember('chain:'+expiry,3000,()=>api('/v1/option-chain/exchange/NSE/underlying/NIFTY',{expiry_date:expiry}));
+}
+export async function niftyExpiries(year){
+ return remember('expiries:'+year,3600000,async()=>{
+  const p=await api('/v1/historical/expiries',{exchange:'NSE',underlying_symbol:'NIFTY',year:String(year)});
+  const list=Array.isArray(p)?p:p.expiries;
+  if(!Array.isArray(list))throw Error('Unexpected Groww expiry response');
+  return [...list].sort();
+ });
+}
+const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+export const optionSymbol=(expiry,strike,type)=>`NSE-NIFTY-${expiry.slice(8)}${months[Number(expiry.slice(5,7))-1]}${expiry.slice(2,4)}-${strike}-${type}`;
+export async function optionDay(symbol,date,interval){
+ return remember(['option',symbol,date,interval].join(':'),60000,async()=>{
+  const p=await api('/v1/historical/candles',{exchange:'NSE',segment:'FNO',groww_symbol:symbol,start_time:date+' 09:15:00',end_time:date+' 15:30:00',candle_interval:interval});
+  if(!Array.isArray(p.candles))throw Error('Unexpected Groww candle response');
+  return p.candles.filter(inSession).map(r=>noVolume(r.slice(0,6)));
  });
 }

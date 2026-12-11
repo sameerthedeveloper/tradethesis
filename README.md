@@ -3,13 +3,15 @@
 A local, paper-only chat application for Indian cash equities. It cannot place orders.
 
 ## Install on your computer
-Needs [Node.js](https://nodejs.org) 22 or newer. On a Mac, the menu bar icon also needs Apple's command line tools (`xcode-select --install`).
+One command on a Mac or Linux. It installs whatever is missing, then the app: [Homebrew](https://brew.sh), Node.js 22 or newer, Apple's command line tools (for the Mac menu bar icon) and Claude Code. Tools you already have are left alone. Homebrew may ask for your password.
 
 ```bash
 curl -fsSL https://tradethesis.cogniheim.com/install.sh | bash
 ```
 
 A chart icon appears in the menu bar: open the app, start or stop it, pick the AI, edit data keys, view the log, start at login, quit. It runs only on your computer (`127.0.0.1:3737`) and needs no login. On Linux there is no icon; use `~/.tradethesis/bin/tradethesis {open|start|stop|status|logs|keys|uninstall}`.
+
+To skip Claude Code: `curl -fsSL https://tradethesis.cogniheim.com/install.sh | TRADETHESIS_NO_AI=1 bash`
 
 Update by running the same command again. Your data (`~/.tradethesis/data`) and keys (`~/.tradethesis/keys.env`) are kept.
 
@@ -122,6 +124,23 @@ Plain words work: `news on reliance`, `trade spal with 10k`, `tcs results`, `ale
 
 ## Asking for details
 If a prompt is missing something (`/trade`, `/news`, `/alerts SPAL`, `backtest`), a small form asks for it before running. The Superchart has its own prompt box that fills in the charted stock.
+
+## Replay
+
+Trade a past day candle by candle with paper money. Pick a stock or NIFTY, a date or a random "mystery day", and 1 or 5 minute candles. Play, pause, step, change speed; buy, sell, short; market, limit and stop orders; stop loss and target. On a NIFTY day you can add calls and puts. A scorecard at the end, with charges, is kept in your browser.
+
+Keys: `Space` play/pause, `→` next candle, `B` buy, `S` sell.
+
+## Nifty options
+
+The option chain with open interest, volume, IV and Greeks; put/call ratio, max pain and the priced-in move; a range map showing the expected move, open-interest walls and your own guess; a plain-words explanation of any contract you point at; 12 ready-made strategies grouped by your view, or your own legs, with chance of profit, a payoff chart, what-if sliders for price, time and volatility, and net Greeks; and a ₹5,00,000 paper account.
+
+**AI desk.** Ask for trade plans: each has an entry zone, stop loss, two targets and exit rules, with lots sized to the loss you set. You can also ask for levels on a trade you built, or whether to exit open positions. The app checks every level against live prices and hides plans that do not add up. A plan taken on paper is watched while the page is open: after target 1 the stop moves to entry, and it closes at the stop or target 2. These are AI suggestions for practice, not investment advice. Prices come from Groww; without keys they are calculated and marked "Simulated". Margin and charges are estimates. No real orders are sent.
+
+## Live desk
+Open **Live desk** in the sidebar. The price updates every 3 seconds (Groww quote snapshots, not a streaming feed), with a ticker tape of your watchlist and a 5-minute chart of the latest session. **Analyse** asks your AI to read the stock: stance, reasons, support and resistance (drawn on the chart), risks and this week’s headlines. You can ask follow-up questions. Under the chart, every 5-minute candle is read as it forms (shape, volume, breakouts, VWAP crosses). When it closes, all eleven analysis skills judge it (ticket, scan, entry, exit, size, risk, odds, news, results, insiders, alerts) using your default capital; tap the strip to see each verdict. Results and insider research need a web search, so they run only once you ask for Claude. Claude’s note takes all eleven into account. Switch on **Claude on every candle** for a one-line note each time a candle closes, or tap **Ask Claude** on any candle; each note uses tokens, so the switch starts off. The AI sees only the numbers and headlines the app sends it, and does not give buy or sell advice. Without Groww keys the prices are simulated and labelled so, and a demo candle closes every 20 seconds.
+
+The desk keeps running while you use other sections, so your stock, analysis, candle notes and scroll position are there when you return. Analysis and candle results are also saved in this browser across refreshes. With **Claude on every candle** on, notes keep arriving (and using tokens) while you are in another section.
 
 ## Superchart
 A full-screen chart for any NSE symbol: 5m to weekly timeframes, six chart types, moving averages, Bollinger bands, VWAP, volume, RSI and MACD, drawing tools (lines, ray, box, Fibonacci, measure), watchlist, technical reading and live price every 10 seconds. Layout and drawings are saved in this browser. It uses TradingView's Lightweight Charts, not TradingView's hosted Supercharts.

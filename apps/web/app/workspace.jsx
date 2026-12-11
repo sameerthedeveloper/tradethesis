@@ -6,6 +6,10 @@ import Library from './library';
 import SuperChart from './superchart';
 import Settings from './settings';
 import Dashboard from './dashboard';
+import LiveDesk from './livedesk';
+import {watchLive} from './livestore';
+import ReplayDesk from './replay';
+import Options from './options';
 import {chatTitle} from '@tradethesis/core/title.mjs';
 import {getPrefs} from '@tradethesis/core/prefs.mjs';
 import ParamPrompt from './param-prompt';
@@ -97,7 +101,12 @@ async function readSteps(response,onStep){
 }
 export default function Page(){
  const [message,setMessage]=useState(''),[chats,setChats]=useState([]),[activeId,setActiveId]=useState(null),[loaded,setLoaded]=useState(false),[busyId,setBusyId]=useState(null),[steps,setSteps]=useState([]),[ask,setAsk]=useState(null),[editing,setEditing]=useState(null),[drawer,setDrawer]=useState(false),[search,setSearch]=useState('');
- const [mode,setMode]=useState('demo'),[config,setConfig]=useState(null),[saved,setSaved]=useState([]),[connected,setConnected]=useState(false),[connecting,setConnecting]=useState(false),[notice,setNotice]=useState(''),[useClaude,setClaude]=useState(false),[view,setView]=useState('home'),[rail,setRail]=useState(false),[undo,setUndo]=useState(null),[draft,setDraft]=useState(null);
+ const [mode,setMode]=useState('demo'),[config,setConfig]=useState(null),[saved,setSaved]=useState([]),[connected,setConnected]=useState(false),[connecting,setConnecting]=useState(false),[notice,setNotice]=useState(''),[useClaude,setClaude]=useState(false),[view,setView]=useState('home'),[rail,setRail]=useState(false),[undo,setUndo]=useState(null),[draft,setDraft]=useState(null),[liveOpened,setLiveOpened]=useState(false);
+ // Once opened, the live desk is only hidden, never closed.
+ useEffect(()=>{if(view==='live')setLiveOpened(true);},[view]);
+ // Like the live desk, these stay mounted once opened, so a replay or a half-built trade is still there when you return.
+ const [opened,setOpened]=useState({});
+ useEffect(()=>{if(view==='replay'||view==='options')setOpened(o=>o[view]?o:{...o,[view]:true});},[view]);
  const composer=useRef(null),end=useRef(null),request=useRef(null);
  const active=chats.find(c=>c.id===activeId),entries=active?.entries??[],busy=busyId!==null,working=busy&&busyId===activeId;
  useEffect(()=>{
@@ -184,14 +193,19 @@ export default function Page(){
   :e.type==='clarify'?<section className="module"><h3>One more detail</h3><ul>{e.questions.map(q=><li key={q}>{q}</li>)}</ul><div className="choices">{(e.choices||[]).map(c=><button className="small" key={c.groww_symbol} onClick={()=>choose(e,c.exchange+':'+c.trading_symbol)}>{c.trading_symbol}</button>)}</div></section>
   :e.type==='stopped'?<p className="muted">Stopped.</p>
   :<section className="module"><h3>That didn’t work</h3><p>{e.value}</p></section>;
- const titles={home:'Dashboard',settings:'Settings',chart:'Superchart',chat:'Research chat',library:'Strategy library',builder:'Strategy builder'};
+ const titles={home:'Dashboard',live:'Live desk',replay:'Replay',options:'Nifty options',settings:'Settings',chart:'Superchart',chat:'Research chat',library:'Strategy library',builder:'Strategy builder'};
  // Opens Superchart on the stock you were looking at.
  const showChart=symbol=>{try{localStorage.setItem('algo-chart',JSON.stringify({...JSON.parse(localStorage.getItem('algo-chart')||'{}'),symbol}));}catch{}setView('chart');setDrawer(false);};
+ const showLive=symbol=>{watchLive(symbol);setView('live');setDrawer(false);};
  return <div className={'shell '+(rail?'slim':'')}>
  <aside className={'sidebar '+(drawer?'show':'')}><div className="wordmark"><span className="app-mark"><Icon name="mark" size={20}/></span><div><b>TradeThesis</b><span>RESEARCH LAB</span></div></div><button className="new-chat" onClick={()=>open(null)} title="New chat"><Icon name="newChat"/>New chat</button>
  <div className="side-label">MARKETS</div>
  <button className={'side-link home-link '+(view==='home'?'active':'')} onClick={()=>{setView('home');setDrawer(false);}} aria-current={view==='home'?'page':undefined} title="Dashboard"><Icon name="dashboard"/>Dashboard</button>
+ <button title="Live desk" className={'side-link '+(view==='live'?'active':'')} onClick={()=>go('live')} aria-pressed={view==='live'}><Icon name="live"/>Live desk</button>
  <button title="Superchart" className={'side-link chart-link '+(view==='chart'?'active':'')} onClick={()=>go('chart')} aria-pressed={view==='chart'}><Icon name="chart"/>Superchart</button>
+ <div className="side-label">PRACTICE</div>
+ <button title="Replay" className={'side-link '+(view==='replay'?'active':'')} onClick={()=>go('replay')} aria-pressed={view==='replay'}><Icon name="replay"/>Replay</button>
+ <button title="Nifty options" className={'side-link '+(view==='options'?'active':'')} onClick={()=>go('options')} aria-pressed={view==='options'}><Icon name="options"/>Nifty options</button>
  <div className="side-label">STRATEGIES</div>
  <button title="Strategy library" className={'side-link library-link '+(view==='library'?'active':'')} onClick={()=>go('library')} aria-pressed={view==='library'}><Icon name="book"/>Strategy library</button>
  <button title="Strategy builder" className={'side-link builder-link '+(view==='builder'?'active':'')} onClick={()=>go('builder')} aria-pressed={view==='builder'}><Icon name="code"/>Strategy builder</button>
@@ -203,7 +217,10 @@ export default function Page(){
  {drawer&&<button className="scrim" aria-label="Close menu" onClick={()=>setDrawer(false)}/>}
  <main className="main"><header className="top"><div><button className="icon-button mobile-new" onClick={()=>setDrawer(true)} aria-label="Open menu"><Icon name="menu"/></button><button className="icon-button rail-toggle" onClick={toggleRail} aria-label={rail?'Expand sidebar':'Collapse sidebar'} aria-pressed={rail} data-tip={(rail?'Expand':'Collapse')+' sidebar  ⌘B'}><Icon name="rail"/></button><b>{titles[view]}</b></div><div className="top-actions"><MarketClock/><button className="icon-button mobile-new" onClick={()=>open(null)} aria-label="New chat"><Icon name="newChat"/></button><button className="icon-button" onClick={()=>go('settings')} aria-label="Settings" aria-pressed={view==='settings'} data-tip={view==='settings'?'Close settings':'Settings'}><Icon name={view==='settings'?'close':'settings'}/></button></div></header>
  {notice&&<div className="toast" role="status"><span>{notice}</span>{undo&&<button type="button" className="undo" onClick={restore}>Undo</button>}<button type="button" className="icon-button" aria-label="Dismiss message" onClick={()=>{setNotice('');setUndo(null);}}><Icon name="close" size={14}/></button></div>}
- {view==='home'?<Dashboard chats={chats} onOpen={open} onNew={()=>open(null)} onRun={runCommand} onSkill={pickSkill} onChart={showChart}/>:view==='settings'?<Settings config={config} connected={connected} connecting={connecting} onConnect={toggleConnection} onChange={p=>applyPrefs(p)} onAi={change=>{const next={...config,...change};setConfig(next);applyPrefs(getPrefs(),next);}} counts={{chats:chats.length,prompts:saved.length}} onClearChats={()=>{request.current?.abort();setChats([]);setActiveId(null);}} onClearPrompts={()=>{setSaved([]);localStorage.removeItem('algo-prompts');}}/>:view==='chart'?<SuperChart onRun={runCommand} busy={busy}/>:view==='library'?<Library onEdit={spec=>{setDraft({spec});setView('builder');}}/>:view==='builder'?<Builder initial={draft}/>:<>
+ {liveOpened&&<div className="live-keep" hidden={view!=='live'}><LiveDesk ai={useClaude} onChart={showChart} active={view==='live'}/></div>}
+ {opened.replay&&<div className="practice-keep" hidden={view!=='replay'}><ReplayDesk active={view==='replay'}/></div>}
+ {opened.options&&<div className="practice-keep" hidden={view!=='options'}><Options active={view==='options'}/></div>}
+ {view==='home'?(loaded?<Dashboard chats={chats} onOpen={open} onNew={()=>open(null)} onRun={runCommand} onSkill={pickSkill} onChart={showChart} onLive={showLive}/>:<div className="dash"/>):view==='settings'?<Settings config={config} connected={connected} connecting={connecting} onConnect={toggleConnection} onChange={p=>applyPrefs(p)} onAi={change=>{const next={...config,...change};setConfig(next);applyPrefs(getPrefs(),next);}} counts={{chats:chats.length,prompts:saved.length}} onClearChats={()=>{request.current?.abort();setChats([]);setActiveId(null);}} onClearPrompts={()=>{setSaved([]);localStorage.removeItem('algo-prompts');}}/>:view==='live'||view==='replay'||view==='options'?null:view==='chart'?<SuperChart onRun={runCommand} busy={busy} onLive={showLive}/>:view==='library'?<Library onEdit={spec=>{setDraft({spec});setView('builder');}}/>:view==='builder'?<Builder initial={draft}/>:<>
  <div className={'thread '+(!entries.length?'empty':'')}>
  {!entries.length?<Welcome actions={{fill,skill:pickSkill,view:setView}}/>:entries.map((e,i)=><article key={activeId+i} className={'message '+e.type}>
  {e.type==='user'?<><p>{e.value}</p><div className="message-tools"><Copy text={e.value}/><button className="mini" onClick={()=>edit(i)} disabled={busy}><Icon name="edit" size={13}/>Edit</button></div></>:<>{e.interpreted&&<p className="ran">Ran <code>{e.interpreted}</code></p>}{body(e,i===entries.length-1)}<div className="message-tools">{e.type==='text'&&<Copy text={e.value}/>}{i===entries.length-1&&<button className="mini" onClick={()=>retry(i)} disabled={busy}><Icon name="retry" size={13}/>Retry</button>}</div></>}

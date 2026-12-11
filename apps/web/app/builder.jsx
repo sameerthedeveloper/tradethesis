@@ -7,6 +7,7 @@ import Icon from './icons';
 import {getPrefs} from '@tradethesis/core/prefs.mjs';
 import ModeSwitch from './mode-switch';
 import {saveMine} from '@tradethesis/core/mine.mjs';
+import './builder.css';
 const money=n=>'₹'+Number(n).toLocaleString('en-IN',{maximumFractionDigits:0});
 const signed=n=>(n>=0?'+':'')+n.toFixed(1)+'%';
 const asks=['Add a 5% stop loss','Only buy in an uptrend','Trade less often','Add a volume filter'];
@@ -15,10 +16,10 @@ const tabs=[['chart','Chart'],['coach','Coach'],['equity','Equity'],['trades','T
 function Operand({value,onChange,label}){
  return <span className="operand"><select aria-label={label} value={value.type} onChange={e=>{const type=e.target.value;onChange(operands[type].n===undefined?{type}:{type,n:operands[type].n});}}>{Object.entries(operands).map(([k,o])=><option key={k} value={k}>{o.label}</option>)}</select>{value.n!==undefined&&<input type="number" aria-label={label+(value.type==='number'?' value':' length')} value={value.n} onChange={e=>onChange({...value,n:e.target.value===''?'':Number(e.target.value)})}/>}</span>;
 }
-function Rules({kind,title,joiner,list,onChange,min}){
+function Rules({kind,step,title,joiner,list,onChange,min}){
  const set=(i,patch)=>onChange(list.map((r,k)=>k===i?{...r,...patch}:r));
  return <section className={'rules '+kind}>
-  <h3><span>{title}</span>{list.length>1&&<em>{joiner==='and'?'all must be true':'any one is enough'}</em>}</h3>
+  <h3><span><b className="sb-step">{step}</b>{title}</span>{list.length>1&&<em>{joiner==='and'?'all must be true':'any one is enough'}</em>}</h3>
   {!list.length&&<p className="hint">No rule. Only the stop or target will close a trade.</p>}
   {list.map((r,i)=><div key={i}>{i>0&&<span className="joiner">{joiner}</span>}<div className="rule-card">
    <Operand label={title+' first value'} value={r.left} onChange={left=>set(i,{left})}/>
@@ -31,6 +32,12 @@ function Rules({kind,title,joiner,list,onChange,min}){
 }
 function Risk({label,value,max,step,onChange}){
  return <label className="risk-knob"><span>{label}<output>{value?value+'%':'off'}</output></span><input type="range" min={0} max={max} step={step} value={value} onChange={e=>onChange(Number(e.target.value))}/></label>;
+}
+// The answer in one line, before any numbers.
+function Verdict({r}){
+ const gap=r.returnPct-r.holdPct;
+ const [tone,title]=!r.trades?['flat','Never traded']:r.trades<10?['flat','Too few trades to judge']:r.returnPct<0?['bad','Lost money']:gap<0?['flat','Made money, but holding did better']:['good','Beat just holding'];
+ return <div className={'sb-verdict '+tone}><b>{title}</b>{r.trades>0&&<span>{Math.abs(gap).toFixed(1)} points {gap<0?'behind':'ahead of'} buy and hold, over {r.trades} trade{r.trades===1?'':'s'}</span>}</div>;
 }
 // Plain observations about this result, most important first.
 function advice(r,spec){
@@ -107,14 +114,14 @@ export default function Builder({initial}){
    <div className="asks">{asks.map(a=><button type="button" key={a} disabled={building} onClick={()=>build(a)}>{a}</button>)}{history.length>0&&<button type="button" className="undo" onClick={undo}><Icon name="retry" size={12}/>Undo</button>}</div>
    {buildError&&<p className="notice" role="alert">{buildError}</p>}
    {notes&&<p className="notice">{notes}</p>}
-   <div className="presets" aria-label="Start from a template">{templates.map(t=><button type="button" key={t.name} className={spec.name===t.name?'on':''} onClick={()=>{replace(t);setNotes('');}}>{t.name}</button>)}</div>
+   <div className="presets" aria-label="Start from a template"><span>Start from</span>{templates.map(t=><button type="button" key={t.name} className={spec.name===t.name?'on':''} onClick={()=>{replace(t);setNotes('');}}>{t.name}</button>)}</div>
    <div className="name-row"><input className="strategy-name" aria-label="Strategy name" value={spec.name} maxLength={60} onChange={e=>patch({name:e.target.value})}/><button type="button" disabled={!!invalid} onClick={()=>{const name=saveMine(spec);patch({name});setNotes(`Saved to My library as “${name}”.`);}}><Icon name="bookmark" size={14}/>Save</button></div>
-   <Rules kind="buy" title="Buy when" joiner="and" list={spec.entry} min={1} onChange={entry=>patch({entry})}/>
-   <Rules kind="sell" title="Sell when" joiner="or" list={spec.exit} min={0} onChange={exit=>patch({exit})}/>
-   <section className="rules protect"><h3><span>Protect</span></h3><Risk label="Stop loss" value={spec.stopPct} max={20} step={.5} onChange={stopPct=>patch({stopPct})}/><Risk label="Profit target" value={spec.targetPct} max={50} step={1} onChange={targetPct=>patch({targetPct})}/></section>
-   {words&&<p className="summary">{words}</p>}
+   <Rules kind="buy" step="1" title="Buy when" joiner="and" list={spec.entry} min={1} onChange={entry=>patch({entry})}/>
+   <Rules kind="sell" step="2" title="Sell when" joiner="or" list={spec.exit} min={0} onChange={exit=>patch({exit})}/>
+   <section className="rules protect"><h3><span><b className="sb-step">3</b>Protect</span></h3><Risk label="Stop loss" value={spec.stopPct} max={20} step={.5} onChange={stopPct=>patch({stopPct})}/><Risk label="Profit target" value={spec.targetPct} max={50} step={1} onChange={targetPct=>patch({targetPct})}/></section>
   </div>
-  <div className="results">
+  <div className="results" id="sb-results">
+   {words&&<p className="sb-thesis">{words}</p>}
    <form className="market" onSubmit={e=>{e.preventDefault();setSymbol(typed.trim().toUpperCase());}}>
     <input className="ticker" aria-label="NSE symbol" value={typed} maxLength={20} onChange={e=>setTyped(e.target.value.toUpperCase())} onBlur={()=>setSymbol(typed.trim())}/>
     {!intraday&&<div className="periods" role="group" aria-label="Test period">{[1,2,3,5].map(y=><button type="button" key={y} aria-pressed={years===y} onClick={()=>setYears(y)}>{y}Y</button>)}</div>}
@@ -123,6 +130,7 @@ export default function Builder({initial}){
    </form>
    <ModeSwitch value={mode} onChange={setMode}/>
    {invalid||error?<p className="notice">{invalid||error}</p>:!result?<p className="muted">Testing {symbol}…</p>:<div className={busy?'stale':''}>
+    <Verdict r={result}/>
     <dl className="scoreboard">
      <div className="main-stat"><dt>Strategy</dt><dd className={result.returnPct<0?'loss':'profit'}>{signed(result.returnPct)}</dd><small>{money(result.final)}</small></div>
      <div><dt>Buy and hold</dt><dd className={result.holdPct<0?'loss':''}>{signed(result.holdPct)}</dd><small>{result.returnPct>result.holdPct?'You beat it':'It beat you'}</small></div>
@@ -135,9 +143,9 @@ export default function Builder({initial}){
     {tab==='equity'&&<EquityChart curve={result.curve} height={420}/>}
     {tab==='trades'&&(result.ledger.length?<div className="ledger-wrap"><table className="ledger"><thead><tr><th>Bought</th><th>At</th><th>Sold</th><th>At</th><th>Why</th><th>Result</th></tr></thead><tbody>{result.ledger.map((t,i)=><tr key={i}><td>{t.in}</td><td>{t.entry.toFixed(2)}</td><td>{t.out}</td><td>{t.exit.toFixed(2)}</td><td>{t.reason}</td><td className={t.net<0?'loss':'profit'}>{signed(t.pct)}</td></tr>)}</tbody></table></div>:<p className="muted">No completed trades. Loosen the buy rules.</p>)}
     {tab==='pine'&&<section className="pine"><header><b>Pine Script v6</b><Copy text={pine} label="Copy code"/></header><pre><code>{pine}</code></pre><p>In TradingView: open Pine Editor, paste, then “Add to chart”. TradingView’s numbers will differ somewhat from these.</p></section>}
-    {result.trades<10&&<p className="notice">Only {result.trades} trade{result.trades===1?'':'s'}. Too few to judge anything.</p>}
     {result.splits.map(s=><p className="notice" key={s.date}>Prices before {s.date} were adjusted for a likely split or bonus.</p>)}
    </div>}
   </div>
+  {result&&!invalid&&<button type="button" className="sb-peek" onClick={()=>document.getElementById('sb-results').scrollIntoView({behavior:'smooth'})}>Result <b className={result.returnPct<0?'loss':'profit'}>{signed(result.returnPct)}</b><span>See chart ↓</span></button>}
  </div>;
 }

@@ -214,8 +214,8 @@ function ChartPrompt({symbol,onAsk,onRun}){
  return <form className="chart-prompt" onSubmit={submit}><Icon name="sparkle" size={15}/><input aria-label={'Ask about '+symbol} placeholder={'Ask about '+symbol+': news, trade, alert…'} value={text} onChange={e=>setText(e.target.value)}/><button disabled={!text.trim()} aria-label="Ask"><Icon name="send" size={13}/></button></form>;
 }
 
-export default function SuperChart({onRun,busy}){
- const [setup,setSetup]=useState(null),[data,setData]=useState(null),[error,setError]=useState(''),[tool,setTool]=useState('cursor'),[drawings,setDrawings]=useState([]),[selected,setSelected]=useState(null),[menu,setMenu]=useState(false),[side,setSide]=useState(true),[range,setRange]=useState(null),[live,setLive]=useState(null),[ask,setAsk]=useState(null);
+export default function SuperChart({onRun,busy,onLive}){
+ const [setup,setSetup]=useState(null),[data,setData]=useState(null),[error,setError]=useState(''),[tool,setTool]=useState('cursor'),[drawings,setDrawings]=useState([]),[selected,setSelected]=useState(null),[menu,setMenu]=useState(false),[side,setSide]=useState(true),[range,setRange]=useState(null),[live,setLive]=useState(null),[dayChange,setDayChange]=useState(null),[ask,setAsk]=useState(null);
  const root=useRef(null),apiRef=useRef(null);
  useEffect(()=>{setSetup({...start,symbol:getPrefs().symbol,...read('algo-chart',{})});if(window.innerWidth<900)setSide(false);},[]);
  useEffect(()=>{if(setup)write('algo-chart',setup);},[setup]);
@@ -223,10 +223,10 @@ export default function SuperChart({onRun,busy}){
  const symbol=setup?.symbol,tf=setup?.tf;
  useEffect(()=>{
   if(!symbol)return;
-  let current=true;setError('');setLive(null);setSelected(null);setRange(null);
+  let current=true;setError('');setLive(null);setDayChange(null);setSelected(null);setRange(null);
   setDrawings(read('algo-draw:'+symbol,[]));
   get('/api/candles?symbol='+encodeURIComponent(symbol)+'&tf='+tf).then(d=>current&&setData(d)).catch(e=>current&&setError(e.message));
-  const tick=()=>!document.hidden&&get('/api/candles?quote=1&symbol='+encodeURIComponent(symbol)).then(q=>current&&q.price&&setLive(q.price)).catch(()=>{});
+  const tick=()=>!document.hidden&&get('/api/candles?quote=1&symbol='+encodeURIComponent(symbol)).then(q=>{if(current&&q.price){setLive(q.price);setDayChange(q.changePct??null);}}).catch(()=>{});
   tick();const timer=setInterval(tick,10000);
   return()=>{current=false;clearInterval(timer);};
  },[symbol,tf]);
@@ -255,7 +255,8 @@ export default function SuperChart({onRun,busy}){
    <div className="menu"><button aria-expanded={menu} onClick={()=>setMenu(!menu)}><Icon name="chart" size={15}/>Indicators</button>{menu&&<ul>{Object.entries(catalog).map(([k,[name]])=><li key={k}><button onClick={()=>addStudy(k)}>{name}</button></li>)}</ul>}</div>
    <select aria-label="Price scale" value={setup.scale} onChange={e=>patch({scale:e.target.value})}><option value="linear">Linear</option><option value="log">Log</option><option value="percent">Percent</option></select>
    <span className="spacer"/>
-   {last!=null&&<strong className="last">₹{fmt(last)}{live&&<i title="Live price"/>}</strong>}
+   {last!=null&&<strong className="last">₹{fmt(last)}{dayChange!=null&&<em className={dayChange<0?'loss':'profit'}>{dayChange>=0?'▲':'▼'} {Math.abs(dayChange).toFixed(2)}%</em>}{live&&<i title="Live price"/>}</strong>}
+   <button className="to-live" onClick={()=>onLive(symbol)}><Icon name="live" size={15}/>Live desk</button>
    <button className="icon" onClick={snapshot} title="Save chart image" aria-label="Save chart image"><Icon name="camera" size={16}/></button>
    <button className="icon" onClick={()=>document.fullscreenElement?document.exitFullscreen():root.current.requestFullscreen?.()} title="Full screen" aria-label="Full screen"><Icon name="expand" size={16}/></button>
    <button className="icon" onClick={()=>setSide(!side)} aria-pressed={side} title="Side panel" aria-label="Side panel"><Icon name="menu" size={16}/></button>
@@ -263,7 +264,7 @@ export default function SuperChart({onRun,busy}){
   {setup.studies.length>0&&<div className="studies">{setup.studies.map(s=><span key={s.id}>{catalog[s.kind][0]}{s.n!=null&&<input type="number" min={2} max={300} aria-label={catalog[s.kind][0]+' length'} defaultValue={s.n} onChange={e=>{const n=Math.round(Number(e.target.value));if(n>=2&&n<=300)patch({studies:setup.studies.map(x=>x.id===s.id?{...x,n}:x)});}}/>}{s.kind==='vwap'&&['1D','1W'].includes(tf)&&<small>needs intraday</small>}<button aria-label={'Remove '+catalog[s.kind][0]} onClick={()=>patch({studies:setup.studies.filter(x=>x.id!==s.id)})}><Icon name="close" size={11}/></button></span>)}</div>}
   <div className="super-main">
    <div className="rail" role="toolbar" aria-label="Drawing tools">
-    {tools.map(([id,name])=><button key={id} aria-pressed={tool===id} title={name} aria-label={name} onClick={()=>{setTool(id);setSelected(null);}}><Icon name={'draw-'+id} size={17}/></button>)}
+    {tools.map(([id,name])=><button key={id} aria-pressed={tool===id} title={name} data-name={name} aria-label={name} onClick={()=>{setTool(id);setSelected(null);}}><Icon name={'draw-'+id} size={17}/></button>)}
     <hr/>
     <button title="Undo last drawing" aria-label="Undo last drawing" disabled={!drawings.length} onClick={()=>keep(drawings.slice(0,-1))}><Icon name="undo" size={17}/></button>
     <button title={selected?'Delete selected':'Delete all drawings'} aria-label={selected?'Delete selected':'Delete all drawings'} disabled={!drawings.length} onClick={()=>selected?removeSelected():window.confirm('Delete all drawings on '+symbol+'?')&&keep([])}><Icon name="trash" size={17}/></button>
