@@ -56,14 +56,14 @@
  .brain.reading .shelves{display:none}
  .note-back{display:inline-block}
 }
-.note-sources{align-items:center;margin-top:10px}.note-sources>span{font:600 10px var(--mono),monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-right:4px}
+.note-sources{align-items:center;margin-top:10px}.note-sources>span{font:italic 400 15px var(--serif),Georgia,serif;color:var(--muted);margin-right:4px}
 
 /* Note chips, wherever the app mentions something you have written up. */
 .note-chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:12px 0;text-align:left}
-.note-chips>span{width:100%;font:600 10px var(--mono),monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
-.note-chips button{display:inline-flex;align-items:center;gap:6px;max-width:100%;border:1px dashed var(--muted);border-radius:20px;background:none;color:var(--ink);padding:3px 11px 3px 9px;font:500 12px/1.5 var(--sans),sans-serif;text-align:left;cursor:pointer}
+.note-chips>span{width:100%;font:italic 400 15px var(--serif),Georgia,serif;color:var(--muted)}
+.note-chips button{display:inline-flex;align-items:center;gap:7px;max-width:100%;border:1px solid var(--line);border-radius:8px;background:var(--wash);color:var(--ink);padding:6px 12px 6px 9px;font:400 14px/1.3 var(--serif),Georgia,serif;text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
 .note-chips button svg{flex:none}
-.note-chips button:hover{border-style:solid;border-color:var(--ink);background:var(--ink);color:var(--paper)}
+.note-chips button:hover{border-color:var(--ink);background:var(--ink);color:var(--paper)}.note-chips button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 
 /* The side sheet */
 .note-peek{position:fixed;inset:0 0 0 auto;margin:0;width:min(560px,100vw);max-width:none;height:100dvh;max-height:none;padding:0;border:0;border-left:3px double var(--ink);background:var(--paper);color:var(--ink);box-shadow:-24px 0 60px -30px #0008}
