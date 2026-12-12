@@ -1,5 +1,4 @@
 import {ThemeToggle} from './theming';
-import Link from 'next/link';
 import ThesisDemo from './thesis-demo';
 import InstallCommand from './install-command';
 import MenuMock from './menu-mock';
@@ -30,7 +29,7 @@ export default function Landing(){
  return <main className="site landing">
   <header className="masthead">
    <span className="brand">TradeThesis</span>
-   <nav><a href="#try">Try it</a><a href="#desk">Inside</a><a href="#install">Install</a><ThemeToggle className="theme-toggle"/><Link href="/login" className="btn small">Sign in</Link></nav>
+   <nav><a href="#try">Try it</a><a href="#desk">Inside</a><a href="#install">Install</a><ThemeToggle className="theme-toggle"/></nav>
   </header>
 
   <section className="hero">

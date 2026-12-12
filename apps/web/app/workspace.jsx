@@ -117,7 +117,7 @@ export default function Page(){
  const composer=useRef(null),end=useRef(null),request=useRef(null);
  const active=chats.find(c=>c.id===activeId),entries=active?.entries??[],busy=busyId!==null,working=busy&&busyId===activeId;
  useEffect(()=>{
-  api('/api/config').then(c=>{setConfig(c);applyPrefs(getPrefs(),c);}).catch(e=>{if(e.message==='Sign in required.')location.assign('/login');else setNotice(e.message);});api('/api/mcp').then(x=>setConnected(x.connected)).catch(()=>{});
+  api('/api/config').then(c=>{setConfig(c);applyPrefs(getPrefs(),c);}).catch(e=>setNotice(e.message));api('/api/mcp').then(x=>setConnected(x.connected)).catch(()=>{});
   try{setSaved(JSON.parse(localStorage.getItem('algo-prompts')||'[]').filter(x=>typeof x==='string').slice(0,12));}catch{}
   try{const list=JSON.parse(localStorage.getItem('algo-chats')||'[]').filter(c=>c?.id&&Array.isArray(c.entries)).map(c=>c.entries[0]?.value?{...c,title:chatTitle(c.entries[0].value)}:c);setChats(list);}catch{}
   setLoaded(true);
