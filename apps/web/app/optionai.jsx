@@ -2,6 +2,7 @@
 // The AI desk: trade plans drawn as price ladders, watched live, with exits on paper.
 import {useState} from 'react';
 import Icon from './icons';
+import Notes from './notes';
 import {sizePlan,levelNow,planState} from '@tradethesis/core/optionai.mjs';
 import {money,signed,num,tone,short} from './optionkit';
 
@@ -60,6 +61,7 @@ function Plan({plan,expiry,now,budget,current,onTake,onLoad,onExpiry}){
    {plan.exits.length>0&&<><h4>Exit rules</h4><ol>{plan.exits.map(x=><li key={x}>{x}</li>)}</ol></>}
    {plan.why.length>0&&<><h4>Why</h4><ul>{plan.why.map(x=><li key={x}>{x}</li>)}</ul></>}
    {plan.risks.length>0&&<><h4>What can go wrong</h4><ul className="risk">{plan.risks.map(x=><li key={x}>{x}</li>)}</ul></>}
+   <Notes about={plan.name} slugs={['options-position-management']}/>
   </div>
   <footer>
    <dl><div><dt>Lots</dt><dd>{size.lots}</dd></div><div><dt>Loss at stop</dt><dd className="down">{money(size.risk)}</dd></div><div><dt>Gain at target 2</dt><dd className="up">{money(size.reward2)}</dd></div><div><dt>Reward : risk</dt><dd>{num(size.ratio,1)} : 1</dd></div></dl>

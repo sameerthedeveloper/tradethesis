@@ -12,12 +12,12 @@ export function MarketClock(){
 }
 
 const cards=[
- ['grid','Backtest an idea','Compare strategies on a year of RELIANCE',a=>a.fill('Backtest RELIANCE, 10 shares, for a year.')],
+ ['grid','Backtest an idea','Compare strategies on a year of TCS',a=>a.fill('Backtest TCS, 10 shares, for a year.')],
+ ['plan','Plan next trading day','Levels, entry, stop loss and the news',a=>a.skill('plan')],
  ['trade','Day-trade ticket','Entry, stop, target, size and odds',a=>a.skill('trade')],
  ['news','News sentiment','Which way this week’s headlines lean',a=>a.skill('news')],
  ['scan','Scan a watchlist','Find today’s breakouts and pullbacks',a=>a.skill('scan')],
- ['chart','Open Superchart','Indicators, drawing tools, live price',a=>a.view('chart')],
- ['code','Build a strategy','Describe it in words, test it, export Pine',a=>a.view('builder')]
+ ['chart','Open Superchart','Indicators, drawing tools, live price',a=>a.view('chart')]
 ];
 
 export default function Welcome({actions}){

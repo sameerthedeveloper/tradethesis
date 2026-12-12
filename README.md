@@ -166,3 +166,26 @@ All price and equity charts use TradingView's open-source [Lightweight Charts](h
 Simulation uses the next available candle's opening price, fees and adverse slippage, and a conservative stop-first assumption when both levels are crossed. Daily strategies use 2% stop and 4% target with a ten-session limit. Intraday exits are no later than 15:00 IST. Backtests do not model guaranteed fills or account for corporate actions automatically. Default fee/slippage assumptions are 10/5 bps per side. Verify live data details and adjusted prices before using the results.
 
 Strategy ideas adapted from the [India Day Trader docs](https://github.com/niftytrader36/india-day-trader-skill). No external strategy code is executed. Run `npm test` for regression tests.
+
+## Second brain
+
+Put an Obsidian-style vault in `second brain/` (or set `SECOND_BRAIN_DIR`) with Markdown pages under `wiki/`. The app shows them under **Second brain**, links them from charts, options, strategies and replay, and sends related pages to the AI in chat, the Live desk and the options desk. Only `wiki/` and `Trading Journal.md` are read. The folder is ignored by git.
+
+## Database
+
+Chats, strategies, drawings, paper trades and settings are saved to `.data/tradethesis.db`, a single SQLite file (Node 22.13 or newer; `ALGO_DATA_DIR` moves it). Every browser that opens the app shares it. To back it up, stop the app and copy the file. On Vercel the file is temporary, so the browser copy is the one that lasts.
+
+## Plan tomorrow
+
+`/nextday RELIANCE 25000` (or "plan for tomorrow reliance") after the close gives three supports and three resistances, a breakout entry and a dip entry, each with stop loss, target and share count. Levels come from swing highs and lows, today's range, the 20-day range and floor pivots. Position size risks 1% of capital.
+
+## Auto trader (real money, off by default)
+
+Sidebar → **Auto trader**. It runs one strategy, the opening-range breakout (long only, intraday), on up to 3 stocks you pick.
+
+- **Order of events:** set limits → one full **dry run** day (real prices, pretend orders) → **live**.
+- **Live needs all of:** Groww connected, `GROWW_ALLOW_LIVE_ORDERS=1` in `.env.local` (then restart), one finished dry-run day, and you typing `TRADE LIVE`. Arming lasts one day.
+- **Hard limits in code** (settings can only tighten them): 1% risk per trade, 75% position cap, 3 trades a day, entries 09:30–14:45, stop loss placed the moment a buy fills (if it cannot be placed, the shares are sold and trading halts), sell everything by 15:00, daily loss limit, halt after 3 errors or any order it cannot confirm.
+- **Panic button** sells everything and stops. State is saved in `.data/algo.json`.
+- It runs inside this app, so the app must stay running on an awake, online computer. If it stops, orders already at Groww stay there.
+- The order fields follow Groww's published Trade API (`/v1/order/create`, `MIS`, `SL_M`). They have not yet been tested against a live Groww account. Run the dry run, then start live with a small capital.

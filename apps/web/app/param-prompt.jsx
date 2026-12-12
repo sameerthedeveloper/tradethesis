@@ -25,7 +25,7 @@ export default function ParamPrompt({ask,onRun,onClose,busy}){
   // Typed words like "yesterday" stay as text; a date picker only understands YYYY-MM-DD.
   const picker=k==='date'&&(!values.date||/^\d{4}-\d{2}-\d{2}$/.test(values.date));
   return <fieldset key={k} className={k==='symbols'?'wide':''}><legend>{label}</legend>
-   <input aria-label={label} type={picker?'date':numeric?'number':'text'} min={numeric?0:undefined} step={k==='price'?'0.05':numeric?1:undefined} value={values[k]} placeholder={k==='symbol'?'RELIANCE':k==='symbols'?'SPAL, RELIANCE, TCS':k==='price'?'0.00':''} onChange={e=>set(k,k.startsWith('symbol')?e.target.value.toUpperCase():e.target.value)}/>
+   <input aria-label={label} type={picker?'date':numeric?'number':'text'} min={numeric?0:undefined} step={k==='price'?'0.05':numeric?1:undefined} value={values[k]} placeholder={k==='symbol'?'TCS':k==='symbols'?'SUNPHARMA, HCLTECH, TCS':k==='price'?'0.00':''} onChange={e=>set(k,k.startsWith('symbol')?e.target.value.toUpperCase():e.target.value)}/>
    {quick[k]&&<div className="chips">{quick[k].map(n=><button type="button" key={n} aria-pressed={String(values[k])===String(n)} onClick={()=>set(k,String(n))}>{k==='capital'?'₹'+n.toLocaleString('en-IN'):n}</button>)}</div>}
   </fieldset>;
  };

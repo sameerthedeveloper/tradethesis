@@ -1,5 +1,5 @@
 // A readable name for a chat, worked out from its first message. No Claude call, so it costs nothing.
-const skills={report:'report',trade:'day-trade ticket',scan:'scan',entry:'entry',exit:'stop and target',size:'position size',risk:'risk check',odds:'odds',news:'news',analyst:'results',insiders:'insider deals',alerts:'price alert',broker:'paper order',help:'Help'};
+const skills={plan:'plan for next working day',nextday:'plan for tomorrow',tomorrow:'plan for tomorrow',report:'report',trade:'day-trade ticket',scan:'scan',entry:'entry',exit:'stop and target',size:'position size',risk:'risk check',odds:'odds',news:'news',analyst:'results',insiders:'insider deals',alerts:'price alert',broker:'paper order',help:'Help'};
 const capital=s=>s.charAt(0).toUpperCase()+s.slice(1);
 const cut=(s,max=48)=>s.length<=max?s:s.slice(0,s.lastIndexOf(' ',max-1)>20?s.lastIndexOf(' ',max-1):max-1).replace(/[,.;: ]+$/,'')+'…';
 export function chatTitle(query){

@@ -7,6 +7,9 @@ import {overall} from '@tradethesis/core/signals.mjs';
 import ParamPrompt from './param-prompt';
 import {fromChartPrompt} from '@tradethesis/core/params.mjs';
 import Icon from './icons';
+import Notes from './notes';
+import {useDark} from './theming';
+import {tone} from './tone.mjs';
 import {getPrefs} from '@tradethesis/core/prefs.mjs';
 const UP='#258663',DOWN='#be6257';
 const timeframes=['5m','15m','30m','1h','1D','1W'];
@@ -15,7 +18,7 @@ const catalog={sma:['Moving average',20],ema:['Exponential average',21],bollinge
 const palette=['#2563c9','#d97706','#7c3aed','#0f8b8d','#c0267a','#111111'];
 const tools=[['cursor','Select'],['hline','Horizontal line'],['trend','Trend line'],['ray','Ray'],['rect','Box'],['fib','Fibonacci levels'],['measure','Measure']];
 const ranges=[['1M',30],['3M',91],['6M',182],['1Y',365],['All',0]];
-const start={symbol:'RELIANCE',tf:'1D',type:'candles',scale:'linear',studies:[{id:1,kind:'volume'},{id:2,kind:'sma',n:20},{id:3,kind:'sma',n:50}],watch:['RELIANCE','TCS','INFY','HDFCBANK','SPAL']};
+const start={symbol:'TCS',tf:'1D',type:'candles',scale:'linear',studies:[{id:1,kind:'volume'},{id:2,kind:'sma',n:20},{id:3,kind:'sma',n:50}],watch:['TCS','INFY','HINDUNILVR','SUNPHARMA','HCLTECH']};
 const fmt=n=>n==null?'—':Number(n).toLocaleString('en-IN',{maximumFractionDigits:2});
 const compact=n=>Intl.NumberFormat('en-IN',{notation:'compact',maximumFractionDigits:2}).format(n);
 const when=(t,intraday)=>new Date(t*1000).toLocaleString('en-IN',{timeZone:'UTC',day:'2-digit',month:'short',year:'2-digit',...(intraday?{hour:'2-digit',minute:'2-digit',hour12:false}:{})});
@@ -60,51 +63,53 @@ function Shape({d,x,y,width,bars,selected,onSelect}){
 // One chart instance per data or settings change; zoom is kept unless the symbol or timeframe changes.
 function Canvas({data,type,scale,studies,tool,drawings,onDraw,selected,onSelect,range,apiRef,live}){
  const box=useRef(null),view=useRef({}),[hover,setHover]=useState(null),[geo,setGeo]=useState(null),[draft,setDraft]=useState(null),[pointer,setPointer]=useState(null);
+ const dark=useDark();
  const {bars}=data,intraday=!['1D','1W'].includes(data.tf),key=data.symbol+data.tf;
  const shown=useMemo(()=>type==='heikin'?heikinAshi(bars):bars,[bars,type]);
  const lines=useMemo(()=>{
   const c=bars.map(b=>b.close);let colour=0;
   return studies.flatMap(s=>{
-   const next=()=>palette[colour++%palette.length];
+   const next=()=>{const p=palette[colour++%palette.length];return dark?tone(p):p;};
    if(s.kind==='sma')return [{id:s.id,name:'MA '+s.n,color:next(),values:sma(c,s.n)}];
    if(s.kind==='ema')return [{id:s.id,name:'EMA '+s.n,color:next(),values:ema(c,s.n)}];
    if(s.kind==='vwap')return intraday?[{id:s.id,name:'VWAP',color:next(),values:vwap(bars)}]:[];
    if(s.kind==='bollinger'){const b=bollinger(c,s.n),color=next();return [{id:s.id,name:'BB upper',color,values:b.upper},{id:s.id,name:'BB mid',color,values:b.mid,dashed:true},{id:s.id,name:'BB lower',color,values:b.lower}];}
    return [];
   });
- },[bars,studies,intraday]);
+ },[bars,studies,intraday,dark]);
  const series=useRef(null),chartRef=useRef(null);
  useEffect(()=>{
+  const t=c=>dark?tone(c):c;
   const chart=createChart(box.current,{autoSize:true,
-   layout:{background:{type:ColorType.Solid,color:'#ffffff'},textColor:'#555555',fontFamily:'ui-monospace, Menlo, monospace',fontSize:11,panes:{separatorColor:'#e0e0e0'}},
-   grid:{vertLines:{color:'#f3f3f3'},horzLines:{color:'#f3f3f3'}},crosshair:{mode:CrosshairMode.Normal},localization:{locale:'en-IN'},
-   rightPriceScale:{borderColor:'#e6e6e6',mode:{linear:PriceScaleMode.Normal,log:PriceScaleMode.Logarithmic,percent:PriceScaleMode.Percentage}[scale]},
-   timeScale:{borderColor:'#e6e6e6',timeVisible:intraday,secondsVisible:false,rightOffset:8}});
+   layout:{background:{type:ColorType.Solid,color:t('#ffffff')},textColor:t('#555555'),fontFamily:'ui-monospace, Menlo, monospace',fontSize:11,panes:{separatorColor:t('#e0e0e0')}},
+   grid:{vertLines:{color:t('#f3f3f3')},horzLines:{color:t('#f3f3f3')}},crosshair:{mode:CrosshairMode.Normal},localization:{locale:'en-IN'},
+   rightPriceScale:{borderColor:t('#e6e6e6'),mode:{linear:PriceScaleMode.Normal,log:PriceScaleMode.Logarithmic,percent:PriceScaleMode.Percentage}[scale]},
+   timeScale:{borderColor:t('#e6e6e6'),timeVisible:intraday,secondsVisible:false,rightOffset:8}});
   const points=values=>values.flatMap((v,i)=>v==null?[]:[{time:bars[i].time,value:v}]);
   let main;
-  if(type==='line')main=chart.addSeries(LineSeries,{color:'#111111',lineWidth:2});
-  else if(type==='area')main=chart.addSeries(AreaSeries,{lineColor:'#111111',topColor:'#11111126',bottomColor:'#11111100',lineWidth:2});
-  else if(type==='bars')main=chart.addSeries(BarSeries,{upColor:UP,downColor:DOWN});
-  else main=chart.addSeries(CandlestickSeries,{upColor:type==='hollow'?'#ffffff':UP,downColor:DOWN,borderVisible:type==='hollow',borderUpColor:UP,borderDownColor:DOWN,wickUpColor:UP,wickDownColor:DOWN});
+  if(type==='line')main=chart.addSeries(LineSeries,{color:t('#111111'),lineWidth:2});
+  else if(type==='area')main=chart.addSeries(AreaSeries,{lineColor:t('#111111'),topColor:t('#11111126'),bottomColor:t('#11111100'),lineWidth:2});
+  else if(type==='bars')main=chart.addSeries(BarSeries,{upColor:t(UP),downColor:t(DOWN)});
+  else main=chart.addSeries(CandlestickSeries,{upColor:type==='hollow'?t('#ffffff'):t(UP),downColor:t(DOWN),borderVisible:type==='hollow',borderUpColor:t(UP),borderDownColor:t(DOWN),wickUpColor:t(UP),wickDownColor:t(DOWN)});
   main.setData(['line','area'].includes(type)?shown.map(b=>({time:b.time,value:b.close})):shown);
   for(const l of lines)chart.addSeries(LineSeries,{color:l.color,lineWidth:1.5,lineStyle:l.dashed?LineStyle.Dashed:LineStyle.Solid,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false}).setData(points(l.values));
   if(studies.some(s=>s.kind==='volume')){
    const v=chart.addSeries(HistogramSeries,{priceScaleId:'volume',priceFormat:{type:'volume'},priceLineVisible:false,lastValueVisible:false});
-   v.setData(bars.map(b=>({time:b.time,value:b.volume,color:b.close>=b.open?'#25866344':'#be625744'})));
+   v.setData(bars.map(b=>({time:b.time,value:b.volume,color:b.close>=b.open?t('#25866344'):t('#be625744')})));
    chart.priceScale('volume').applyOptions({scaleMargins:{top:.82,bottom:0}});
   }
   let pane=0;
   for(const s of studies){
    if(s.kind==='rsi'){
-    pane++;const r=chart.addSeries(LineSeries,{color:'#7c3aed',lineWidth:1.5,title:'RSI '+s.n,priceLineVisible:false},pane);
+    pane++;const r=chart.addSeries(LineSeries,{color:t('#7c3aed'),lineWidth:1.5,title:'RSI '+s.n,priceLineVisible:false},pane);
     r.setData(points(rsi(bars.map(b=>b.close),s.n)));
-    for(const price of [30,70])r.createPriceLine({price,color:'#bbbbbb',lineStyle:LineStyle.Dashed,lineWidth:1,axisLabelVisible:false});
+    for(const price of [30,70])r.createPriceLine({price,color:t('#bbbbbb'),lineStyle:LineStyle.Dashed,lineWidth:1,axisLabelVisible:false});
    }
    if(s.kind==='macd'){
     pane++;const m=macd(bars.map(b=>b.close)),quiet={priceLineVisible:false,lastValueVisible:false};
-    chart.addSeries(HistogramSeries,quiet,pane).setData(points(m.histogram).map(p=>({...p,color:p.value>=0?'#25866377':'#be625777'})));
-    chart.addSeries(LineSeries,{color:'#2563c9',lineWidth:1.5,title:'MACD',...quiet},pane).setData(points(m.line));
-    chart.addSeries(LineSeries,{color:'#d97706',lineWidth:1.5,...quiet},pane).setData(points(m.signal));
+    chart.addSeries(HistogramSeries,quiet,pane).setData(points(m.histogram).map(p=>({...p,color:p.value>=0?t('#25866377'):t('#be625777')})));
+    chart.addSeries(LineSeries,{color:t('#2563c9'),lineWidth:1.5,title:'MACD',...quiet},pane).setData(points(m.line));
+    chart.addSeries(LineSeries,{color:t('#d97706'),lineWidth:1.5,...quiet},pane).setData(points(m.signal));
    }
   }
   const panes=chart.panes();panes[0].setStretchFactor(4);panes.slice(1).forEach(p=>p.setStretchFactor(1.2));
@@ -123,7 +128,7 @@ function Canvas({data,type,scale,studies,tool,drawings,onDraw,selected,onSelect,
   };
   track();
   return()=>{cancelAnimationFrame(frame);view.current={key,range:chart.timeScale().getVisibleLogicalRange()};chartRef.current=null;series.current=null;apiRef.current=null;setGeo(null);chart.remove();};
- },[bars,shown,lines,type,scale,studies,key,intraday,apiRef]);
+ },[bars,shown,lines,type,scale,studies,key,intraday,apiRef,dark]);
  // Range buttons.
  useEffect(()=>{
   const chart=chartRef.current;if(!chart||!range)return;
@@ -283,8 +288,9 @@ export default function SuperChart({onRun,busy,onLive}){
      <h4>Technicals: {mood.label.toLowerCase()}</h4>
      <div className="tech-bar">{[['positive',mood.up],['neutral',mood.flat],['negative',mood.down]].map(([k,n])=>n>0&&<span key={k} className={k} style={{flexGrow:n}}>{n}</span>)}</div>
      <ul className="signals">{reading.map(r=><li key={r.title} className={r.sentiment}><b>{r.title}</b><span>{r.why}</span></li>)}</ul>
+     <Notes about={[...setup.studies.map(s=>s.kind),...reading.map(r=>r.title)].join(' ')} max={4}/>
     </section>}
-    <section className="ask-chat"><h4>Ask about {symbol}</h4>{[['News sentiment','news'],['Day-trade ticket','trade'],['Price alert','alerts'],['Backtest','backtest'],['Latest results','analyst']].map(([l,name])=><button key={name} onClick={()=>open({name,values:{symbol,...(name==='alerts'&&last?{price:String(last)}:{})}})}><Icon name={name==='backtest'?'grid':name} size={15}/>{l}</button>)}</section>
+    <section className="ask-chat"><h4>Ask about {symbol}</h4>{[['Plan next day','plan'],['News sentiment','news'],['Day-trade ticket','trade'],['Price alert','alerts'],['Backtest','backtest'],['Latest results','analyst']].map(([l,name])=><button key={name} onClick={()=>open({name,values:{symbol,...(name==='alerts'&&last?{price:String(last)}:{})}})}><Icon name={name==='backtest'?'grid':name} size={15}/>{l}</button>)}</section>
    </aside>}
   </div>
  </div>;

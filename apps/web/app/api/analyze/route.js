@@ -1,6 +1,8 @@
 import {claudeAnalyze,claudeAvailable,withTerse} from '@tradethesis/core/claude.mjs';
 import {marketFacts} from '@tradethesis/core/live.mjs';
 import {news} from '@tradethesis/core/extra.mjs';
+import {pages} from '@tradethesis/core/brain.mjs';
+import {topicsFor} from '@tradethesis/core/topics.mjs';
 import {aiName} from '@tradethesis/core/ai.mjs';
 import {allowed,json,input} from '../../../lib/http.mjs';
 import {cleanSymbol,find,candles,latest} from '../../../lib/market.mjs';
@@ -22,7 +24,9 @@ export async function POST(req){
    simulated?[]:news(name).catch(()=>[])
   ]);
   const facts=marketFacts({symbol,name,quote,daily,intraday,headlines:headlines.map(n=>n.title),simulated});
-  const read=await withTerse(body.terse,()=>claudeAnalyze(facts,question));
-  return json({...read,symbol,question,price:facts.price,at:Date.now(),by:aiName(),simulated,headlines:headlines.slice(0,5)});
+  const asked=topicsFor(question,2);
+  const notes=await pages(asked.length?asked:['support-and-resistance','trend']).catch(()=>[]);
+  const read=await withTerse(body.terse,()=>claudeAnalyze(facts,question,notes));
+  return json({...read,notes:notes.map(n=>n.slug),symbol,question,price:facts.price,at:Date.now(),by:aiName(),simulated,headlines:headlines.slice(0,5)});
  }catch(e){return json({error:e.message||'Could not analyse this stock.'},400);}
 }

@@ -3,6 +3,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {PriceChart} from './charts';
 import Icon from './icons';
+import Notes from './notes';
 import {getPrefs} from '@tradethesis/core/prefs.mjs';
 import {addTick,lastSession,mergeBars} from '@tradethesis/core/live.mjs';
 import CandleTape from './candletape';
@@ -72,6 +73,7 @@ function Read({read,price}){
   {read.risks.length>0&&<><h4>Risks</h4><ul className="risks">{read.risks.map((r,i)=><li key={i}>{r}</li>)}</ul></>}
   {read.watch&&<><h4>What would change this</h4><p className="watchfor">{read.watch}</p></>}
   {read.headlines.length>0&&<><h4>Headlines it saw</h4><ul className="sources">{read.headlines.map(n=><li key={n.link}><a href={n.link} target="_blank" rel="noreferrer noopener">{n.title}</a><small>{n.source}</small></li>)}</ul></>}
+  <Notes slugs={read.notes} about={read.signals.map(s=>s.title).join(' ')} max={4}/>
   <p className="byline">{read.by} · {clock(read.at)} IST at ₹{num(read.price)}{Math.abs(moved)>=.5&&<> · price has moved {moved>0?'+':'−'}{Math.abs(moved).toFixed(1)}% since</>}{read.simulated&&' · synthetic data'}<br/>A reading of past data, not advice. It can be wrong.</p>
  </article>;
 }
@@ -99,7 +101,7 @@ export default function LiveDesk({ai,onChart,active}){
  useEffect(()=>{
   if(!active)return;
   const chart=saved(),first=chart.symbol||getPrefs().symbol;
-  setList(l=>[...new Set([...(l.length?l:[first]),...(chart.watch??['RELIANCE','TCS','INFY','HDFCBANK'])])].slice(0,10));
+  setList(l=>[...new Set([...(l.length?l:[first]),...(chart.watch??['TCS','INFY','HINDUNILVR','SUNPHARMA'])])].slice(0,10));
   setSymbol(s=>s||first);
  },[active,setList,setSymbol]);
  // Price every 3 seconds, candles every minute. Nothing is fetched while the tab is hidden.
@@ -144,6 +146,7 @@ export default function LiveDesk({ai,onChart,active}){
     <div className="session"><div><h4>Latest session · 5 min</h4><button type="button" onClick={()=>onChart(symbol)}><Icon name="expand" size={13}/>Superchart</button></div>
      {bars?.length?<PriceChart key={symbol} candles={bars} levels={levels} intraday height={280} label={symbol+' five-minute candles'}/>:<p className="ld-wait">{error?'No candles to show.':'Loading candles…'}</p>}
     </div>
+    <Notes label="Reading candles" slugs={['japanese-candlesticks','candlestick-volume-and-measured-moves','support-and-resistance']}/>
     {bars?.length>1&&q&&<CandleTape key={'candles-'+symbol} symbol={symbol} bars={bars} simulated={!!q.simulated} ai={ai}/>}
     {q?.simulated&&<p className="demo-note">Demo mode: these prices are made up. Add Groww keys for real ones.</p>}
    </section>

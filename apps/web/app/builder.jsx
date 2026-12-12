@@ -4,6 +4,7 @@ import {operands,operators,starter,templates,toPine,cleanSpec,sentence} from '@t
 import {PriceChart,EquityChart} from './charts';
 import {Copy} from './markdown';
 import Icon from './icons';
+import Notes from './notes';
 import {getPrefs} from '@tradethesis/core/prefs.mjs';
 import ModeSwitch from './mode-switch';
 import {saveMine} from '@tradethesis/core/mine.mjs';
@@ -119,6 +120,7 @@ export default function Builder({initial}){
    <Rules kind="buy" step="1" title="Buy when" joiner="and" list={spec.entry} min={1} onChange={entry=>patch({entry})}/>
    <Rules kind="sell" step="2" title="Sell when" joiner="or" list={spec.exit} min={0} onChange={exit=>patch({exit})}/>
    <section className="rules protect"><h3><span><b className="sb-step">3</b>Protect</span></h3><Risk label="Stop loss" value={spec.stopPct} max={20} step={.5} onChange={stopPct=>patch({stopPct})}/><Risk label="Profit target" value={spec.targetPct} max={50} step={1} onChange={targetPct=>patch({targetPct})}/></section>
+   <Notes about={[...spec.entry,...spec.exit].flatMap(r=>[r.left.type,r.right.type]).join(' ').replace(/volsma/g,'volume').replace(/highest|lowest/g,'breakout')} slugs={['money-management']}/>
   </div>
   <div className="results" id="sb-results">
    {words&&<p className="sb-thesis">{words}</p>}

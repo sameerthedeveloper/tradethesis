@@ -2,6 +2,7 @@
 // The strategy bench: pick a view, see the shape of the trade, then bend time and volatility to test it.
 import {useState} from 'react';
 import Icon from './icons';
+import Notes from './notes';
 import {payoff,payoffAt,netGreeks,strategies,buildStrategy,priceOption,chanceOfProfit,yearsLeft,STEP} from '@tradethesis/core/options.mjs';
 import {tied} from '@tradethesis/core/replay.mjs';
 import {money,signed,num,tone,short} from './optionkit';
@@ -59,7 +60,8 @@ export default function Bench({legs,setLegs,data,stats,level,onLevel,onPlace,onA
   <header><h2>Strategy bench</h2>{legs.length>0&&<button type="button" onClick={()=>setLegs([])}>Clear</button>}</header>
   <div className="nf-view"><span>I think Nifty…</span><div role="group" aria-label="Your view">{views.map(([k,name])=><button type="button" key={k} aria-pressed={view===k} onClick={()=>setView(k)}>{name}</button>)}</div></div>
   <div className="nf-cards">{shapes.map(s=><button type="button" key={s.id} onClick={()=>setLegs(s.legs)}><Shape legs={s.legs}/><b>{s.name}</b></button>)}</div>
-  {!legs.length?<p className="nf-empty">Choose a shape above, or press <b>B</b> (buy) or <b>S</b> (sell) beside any price in the chain. Nothing here uses real money.</p>:<>
+  {!legs.length?<p className="nf-empty">Choose a shape above, or press <b>B</b> (buy) or <b>S</b> (sell) beside any price in the chain. Nothing here uses real money.</p>:null}
+  {!legs.length?<Notes label="New to options?" slugs={['options-basics','implied-volatility','nifty-fo-strategies-and-sebi-data']}/>:<>
    <ul className="nf-legs">{legs.map((l,i)=><li key={l.type+l.strike}>
     <button type="button" className={l.side>0?'b':'s'} onClick={()=>change(i,{side:-l.side})} title="Switch between buy and sell">{l.side>0?'Buy':'Sell'}</button>
     <span className="nf-strike"><button type="button" aria-label="Lower strike" onClick={()=>step(i,-1)}>‹</button><b>{l.strike} {l.type}</b><button type="button" aria-label="Higher strike" onClick={()=>step(i,1)}>›</button></span>
@@ -87,6 +89,7 @@ export default function Bench({legs,setLegs,data,stats,level,onLevel,onPlace,onA
     <p><span>On that day<b className={tone(later(level))}>{signed(later(level))}</b></span><span>At expiry<b className={tone(payoffAt(legs,level,lot))}>{signed(payoffAt(legs,level,lot))}</b></span></p>
    </fieldset>
    <dl className="nf-greeks">{[['Delta',greek.delta,1,'₹ for each point Nifty rises'],['Theta',greek.theta,0,'₹ for each day that passes'],['Vega',greek.vega,0,'₹ for each 1% rise in volatility']].map(([k,v,d,why])=><div key={k}><dt>{k}</dt><dd>{num(v,d)}</dd><small>{why}</small></div>)}</dl>
+   <Notes about={shapes.map(s=>s.name).join(' ')} slugs={['options-greeks','options-payoff-formulas-reference']} max={4}/>
    <div className="nf-place">
     <p><span>{result.premium>=0?'You receive':'You pay'} <b>{money(Math.abs(result.premium))}</b></span><span>Money set aside <b>≈ {money(needed)}</b></span></p>
     <button type="button" className="rp-go" onClick={onPlace}>Place paper trade</button>

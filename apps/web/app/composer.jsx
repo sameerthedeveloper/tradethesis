@@ -4,19 +4,21 @@ import Icon from './icons';
 import {interpret,stockWord} from '@tradethesis/core/smart.mjs';
 import {needsParams} from '@tradethesis/core/params.mjs';
 const commands=[
- ['report','PDF: backtest + fundamentals and price analysis','/report RELIANCE'],
- ['trade','Full ticket: entry, stop, target, size, odds','/trade SPAL 10000'],
- ['scan','Daily chart rules for several stocks','/scan SPAL, RELIANCE, TCS'],
- ['entry','Did the breakout trigger?','/entry SPAL'],
- ['exit','Stop and target','/exit SPAL'],
- ['size','How many shares','/size SPAL 10000'],
- ['risk','Pass or block','/risk SPAL 10000'],
- ['odds','Target or stop first?','/odds SPAL 10000'],
- ['news','Headlines from the last 7 days','/news RELIANCE'],
- ['analyst','Latest quarterly results','/analyst RELIANCE'],
- ['insiders','Promoter trades and big deals','/insiders RELIANCE'],
- ['alerts','Price alerts','/alerts SPAL above 250'],
- ['broker','Paper orders','/broker SPAL 10000'],
+ ['plan','Next working day: levels, entries, stops and news','/plan TCS 10000'],
+ ['nextday','After market: tomorrow’s entry, levels, stops','/nextday TCS 10000'],
+ ['report','PDF: backtest + fundamentals and price analysis','/report TCS'],
+ ['trade','Full ticket: entry, stop, target, size, odds','/trade SUNPHARMA 10000'],
+ ['scan','Daily chart rules for several stocks','/scan SUNPHARMA, HCLTECH, TCS'],
+ ['entry','Did the breakout trigger?','/entry SUNPHARMA'],
+ ['exit','Stop and target','/exit SUNPHARMA'],
+ ['size','How many shares','/size SUNPHARMA 10000'],
+ ['risk','Pass or block','/risk SUNPHARMA 10000'],
+ ['odds','Target or stop first?','/odds SUNPHARMA 10000'],
+ ['news','Headlines from the last 7 days','/news TCS'],
+ ['analyst','Latest quarterly results','/analyst TCS'],
+ ['insiders','Promoter trades and big deals','/insiders TCS'],
+ ['alerts','Price alerts','/alerts SUNPHARMA above 250'],
+ ['broker','Paper orders','/broker SUNPHARMA 10000'],
  ['help','List all skills','/help']
 ];
 // Plain words become commands, stock names are suggested.

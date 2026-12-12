@@ -6,11 +6,12 @@ import {PriceChart} from './charts';
 import Markdown from './markdown';
 import Icon from './icons';
 import {getPrefs} from '@tradethesis/core/prefs.mjs';
+import './nextday.css';
 const money=n=>'₹'+Number(n).toLocaleString('en-IN',{maximumFractionDigits:2});
 const signedMoney=n=>(n<0?'−':'+')+money(Math.abs(n));
 const pct=n=>Number(n).toFixed(0)+'%';
 export const skillList=[
- ['report','PDF report'],['trade','Full ticket'],['scan','Scan'],['entry','Entry'],['exit','Exit'],['size','Size'],['risk','Risk'],['odds','Odds'],['news','News'],['analyst','Results'],['insiders','Insiders'],['alerts','Alerts'],['broker','Paper broker']
+ ['plan','Plan next day'],['nextday','Levels'],['report','PDF report'],['trade','Full ticket'],['scan','Scan'],['entry','Entry'],['exit','Exit'],['size','Size'],['risk','Risk'],['odds','Odds'],['news','News'],['analyst','Results'],['insiders','Insiders'],['alerts','Alerts'],['broker','Paper broker']
 ];
 export function SkillBar({onPick}){
  return <nav className="skillbar" aria-label="Day trader skills">{skillList.map(([id,label])=><button type="button" key={id} onClick={()=>onPick(id)} title={'/'+id}><Icon name={id} size={16}/>{label}</button>)}</nav>;
@@ -119,6 +120,62 @@ function Trade({data,onRun,busy,latest}){
  </Card>;
 }
 
+// The signature of this card: tomorrow's levels as a ladder, the close in the middle.
+function Ladder({data}){
+ const {resistances,supports,day}=data;
+ const rung=(x,kind,n)=><li key={kind+n} className={kind} style={{'--i':kind==='r'?3-n:3+n}}>
+  <span className="nd-tag">{kind.toUpperCase()}{n}</span>
+  <b>{money(x.price)}</b>
+  <em>{x.price>day.close?'+':'−'}{Math.abs((x.price/day.close-1)*100).toFixed(1)}%</em>
+  <span className="nd-strength" role="img" aria-label={['Weak','Fair','Strong'][x.strength-1]+' level'} title={['Weak','Fair','Strong'][x.strength-1]+' level'}>{[1,2,3].map(i=><i key={i} className={i<=x.strength?'on':''}/>)}</span>
+  <small>{x.why.join(' · ')}</small>
+ </li>;
+ return <ol className="nd-ladder" aria-label="Resistance and support levels">
+  {resistances.map((x,i)=>rung(x,'r',i+1)).reverse()}
+  <li className="nd-close" style={{'--i':3}}><span className="nd-tag">Close</span><b>{money(day.close)}</b><em>{day.change>=0?'+':'−'}{Math.abs(day.change).toFixed(1)}% today</em><small>Pivot {money(data.pivot)} · usual day’s range {money(Math.round(data.atr*100)/100)}</small></li>
+  {supports.map((x,i)=>rung(x,'s',i+1))}
+ </ol>;
+}
+const planName={breakout:'If it breaks out',dip:'If it dips'};
+function NextDay({data,onRun,busy}){
+ const {symbol,session,plans,signals,candles,capital}=data,planned=data.skill==='plan';
+ const [tab,setTab]=useState('plan'),[filter,setFilter]=useState('all');
+ const mood=planned?{...data.stance,tone:data.stance.tone}:overall(signals);
+ const items=data.news?.items??[],stories=filter==='all'?items:items.filter(n=>n.sentiment===filter);
+ const label=iso=>new Date(iso+'T00:00:00Z').toLocaleDateString('en-IN',{timeZone:'UTC',weekday:'long',day:'numeric',month:'short'});
+ const levels=useMemo(()=>[...data.resistances.map((x,i)=>({price:x.price,title:'R'+(i+1),color:'#9c3d35',dashed:true})),...data.supports.map((x,i)=>({price:x.price,title:'S'+(i+1),color:'#1a7a50',dashed:true}))],[data]);
+ const actions=[...plans.map(p=>['Alert at '+money(p.level),'/alerts '+symbol+(p.kind==='breakout'?' above ':' below ')+p.level,'alerts']),['News','/news '+symbol,'news'],['Full report','/report '+symbol+' '+capital,'report']];
+ return <Card icon={planned?'plan':'nextday'} title={planned?symbol+' · plan for '+label(data.nextDate):symbol+' · next session'} meta={'After '+label(session)+' · '+data.source} tone={mood.tone} actions={actions} onRun={onRun} busy={busy} note={'Levels come from past prices and headlines from the last 7 days. They are places to watch, not predictions.'+(planned?' Exchange holidays are not checked.':'')+' Paper only.'}
+  verdict={planned?<><b>{mood.label}</b><span>{mood.why[0]} {mood.why[1]}</span></>:<><b>{mood.label} close</b><span>Resistance <em>{money(data.resistances[0].price)}</em>, support <em>{money(data.supports[0].price)}</em>.</span></>}>
+  {!data.closed&&<p className="notice">This session may not be finished. Run it again after 15:30 for final levels.</p>}
+  <Tabs tabs={[['plan','Entry and stops'],['levels','Levels'],planned&&['news','News'+(items.length?' '+items.length:'')],['chart','Chart'],['why','Why']].filter(Boolean)} value={tab} onChange={setTab}/>
+  {tab==='plan'&&planned&&<div className="nd-gates" role="group" aria-label="How the verdict was reached">
+   <div className={data.chartMood.tone}><small>Chart</small><b>{data.chartMood.label}</b></div><span aria-hidden="true">+</span>
+   <div className={data.newsMood?.tone??'plain'}><small>News</small><b>{data.newsMood?.label??'None found'}</b></div><span aria-hidden="true">→</span>
+   <div className={'verdict '+data.stance.tone}><small>Verdict</small><b>{data.stance.label}</b></div>
+  </div>}
+  {tab==='plan'&&<div className="nd-plans">{plans.map(p=><article key={p.kind}>
+   <h4>{planName[p.kind]}</h4>
+   <p>{p.when}</p>
+   <dl>
+    <div className="nd-target"><dt>Target</dt><dd>{money(p.target)}</dd><small>+{((p.target/p.entry-1)*100).toFixed(1)}%</small></div>
+    <div className="nd-entry"><dt>Entry</dt><dd>{money(p.entry)}</dd><small>{p.reward.toFixed(1)} : 1</small></div>
+    <div className="nd-stop"><dt>Stop loss</dt><dd>{money(p.stop)}</dd><small>−{((1-p.stop/p.entry)*100).toFixed(1)}%</small></div>
+   </dl>
+   <p className="nd-size">{p.size.qty?<><b>{p.size.qty} share{p.size.qty>1?'s':''}</b> of {money(capital)}: lose {money(Math.round(p.size.maxLoss))} at the stop, make {money(Math.round(p.size.gain))} at the target.</>:<>{money(capital)} is too little: one share would risk more than 1% of it.</>}</p>
+   <p className="nd-skip">{p.skip}</p>
+  </article>)}</div>}
+  {tab==='plan'&&planned&&<ol className="nd-before"><li className="head">Before the open</li>{data.before.map(b=><li key={b}>{b}</li>)}</ol>}
+  {tab==='news'&&(items.length?<>
+   <Mood items={items} filter={filter} onFilter={setFilter}/>
+   <ol className="news">{stories.map(n=><li key={n.link} className={n.sentiment}><a href={n.link} target="_blank" rel="noreferrer noopener"><span>{n.title}</span><small>{n.sentiment&&<i>{moods[n.sentiment][0]} {moods[n.sentiment][1]}</i>}{n.source}{n.risk&&<em>Price-moving</em>}</small>{n.why&&<small className="why">{n.why}</small>}<Icon name="external" size={14}/></a></li>)}</ol>
+   <p className="sk-fine">{data.news.method==='claude'?'Sentiment judged by your AI from headlines only.':'Sentiment guessed from keywords.'}</p></>:<p className="sk-explain">{data.news?.error??'No headlines this week.'}</p>)}
+  {tab==='levels'&&<Ladder data={data}/>}
+  {tab==='chart'&&<PriceChart candles={candles} levels={levels} height={320} label={symbol+' daily candles with support and resistance'}/>}
+  {tab==='why'&&<><Reading items={signals} title="The close"/>{planned&&<ul className="nd-why">{data.stance.why.map(w=><li key={w}>{w}</li>)}</ul>}</>}
+ </Card>;
+}
+
 const meaning={'20-day breakout':'Closed higher than any of the last 20 days.','Bull flag':'A strong rise followed by a tight pause.','Reclaimed 20-day average':'Climbed back above its 20-day average.',Oversold:'Fallen fast (RSI under 30).','Oversold bounce':'Was oversold yesterday and closed up.'};
 function Scan({data,onRun,busy}){
  const [filter,setFilter]=useState('all'),[open,setOpen]=useState(null);
@@ -210,6 +267,7 @@ function Help({data,onPick}){
 export function SkillResult(props){
  const {data}=props;
  if(data.skill==='help')return <Help {...props}/>;
+ if(data.skill==='nextday'||data.skill==='plan')return <NextDay {...props}/>;
  if(data.skill==='report')return <Report {...props}/>;
  if(data.skill==='scan')return <Scan {...props}/>;
  if(data.skill==='news')return <News {...props}/>;

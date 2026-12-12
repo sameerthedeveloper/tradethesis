@@ -2,6 +2,7 @@
 // Most important thing top-left; secondary actions appear when you reach for them.
 import {useEffect,useMemo,useState} from 'react';
 import Icon from './icons';
+import Notes from './notes';
 import {TrendChart} from './charts';
 import {getPrefs} from '@tradethesis/core/prefs.mjs';
 import {stats,sortRows,ranges} from '@tradethesis/core/dashboard.mjs';
@@ -16,7 +17,7 @@ async function get(url){const r=await fetch(url),d=await r.json();if(!r.ok)throw
 function watched(favourite){
  let list=[];
  try{list=JSON.parse(localStorage.getItem('algo-chart'))?.watch??[];}catch{}
- if(!list.length)list=['TCS','INFY','HDFCBANK','ICICIBANK'];
+ if(!list.length)list=['TCS','INFY','HINDUNILVR','SUNPHARMA'];
  return [...new Set([favourite,...list])].slice(0,6);
 }
 
@@ -64,6 +65,7 @@ function Paper({paper,prices,onSkill}){
   <h3>Price alerts</h3>
   {alerts.length?<ul className="list">{alerts.slice(-4).reverse().map((a,i)=><li key={i}><div><b>{a.symbol}</b><small>{a.side} {money(a.price)}</small></div><span className={'pill '+(a.hit?'rang':'')}>{a.hit?'Rang':'Waiting'}</span></li>)}</ul>
   :<Empty icon="alerts" title="No alerts" text="Get told when a price is crossed." action="Set alert" onClick={()=>onSkill('alerts')}/>}
+  {positions.length>0&&<Notes label="Managing positions" slugs={['money-management','position-sizing-formulas-and-drawdown-math']}/>}
  </section>;
 }
 

@@ -6,3 +6,6 @@ node_modules/
 .data/
 .vercel/
 .DS_Store
+
+# Personal notes and the books they came from
+second brain/

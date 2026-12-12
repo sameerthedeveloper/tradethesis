@@ -3,6 +3,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {PriceChart} from './charts';
 import Icon from './icons';
+import Notes from './notes';
 import {newAccount,place,advance,close,cancel,protect,flatten,scorecard,realised,openProfit,free} from '@tradethesis/core/replay.mjs';
 import './practice.css';
 
@@ -19,7 +20,7 @@ const barAt=(track,time)=>track.bars.findLast(b=>b.time<=time);
 const speeds=[1,2,5,10];
 
 function Setup({onStart,history,onClear}){
- const [symbol,setSymbol]=useState('NIFTY'),[date,setDate]=useState(''),[blind,setBlind]=useState(true),[interval,setInterval_]=useState('5minute'),[cash,setCash]=useState(500000),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const [symbol,setSymbol]=useState('TCS'),[date,setDate]=useState(''),[blind,setBlind]=useState(true),[interval,setInterval_]=useState('5minute'),[cash,setCash]=useState(500000),[busy,setBusy]=useState(false),[error,setError]=useState('');
  async function start(e){
   e.preventDefault();if(busy)return;setBusy(true);setError('');
   try{
@@ -33,9 +34,9 @@ function Setup({onStart,history,onClear}){
   <form onSubmit={start}>
    <p className="rp-kicker">Replay · paper money</p>
    <h1>Trade a day you<br/>haven’t seen yet.</h1>
+   <Notes label="Before you start" slugs={['money-management','position-sizing-formulas-and-drawdown-math','support-and-resistance']}/>
    <fieldset><legend>What</legend>
-    <div className="rp-chips">{['NIFTY','RELIANCE','TCS','INFY','HDFCBANK'].map(s=><button type="button" key={s} aria-pressed={symbol===s} onClick={()=>setSymbol(s)}>{s}</button>)}<input aria-label="Other NSE symbol" placeholder="Other symbol" maxLength={20} value={['NIFTY','RELIANCE','TCS','INFY','HDFCBANK'].includes(symbol)?'':symbol} onChange={e=>setSymbol(e.target.value.toUpperCase())}/></div>
-    {symbol==='NIFTY'&&<small>You can add Nifty calls and puts once the day starts.</small>}
+    <div className="rp-chips">{['TCS','INFY','HINDUNILVR','SUNPHARMA'].map(s=><button type="button" key={s} aria-pressed={symbol===s} onClick={()=>setSymbol(s)}>{s}</button>)}<input aria-label="Other NSE symbol" placeholder="Other symbol" maxLength={20} value={['TCS','INFY','HINDUNILVR','SUNPHARMA'].includes(symbol)?'':symbol} onChange={e=>setSymbol(e.target.value.toUpperCase())}/></div>
    </fieldset>
    <fieldset><legend>When</legend>
     <div className="rp-chips"><button type="button" aria-pressed={blind} onClick={()=>setBlind(true)}>Mystery day</button><button type="button" aria-pressed={!blind} onClick={()=>setBlind(false)}>Pick a date</button>{!blind&&<input type="date" aria-label="Date to replay" value={date} max={new Date().toISOString().slice(0,10)} onChange={e=>setDate(e.target.value)}/>}</div>
@@ -107,6 +108,7 @@ function Report({session,onNew}){
   <p className={'rp-big '+tone(s.net)}>{signed(s.net)}<small>{s.returnPct>=0?'+':''}{s.returnPct.toFixed(2)}% after estimated charges</small></p>
   <p className="rp-fine">{session.main} moved <b className={tone(move)}>{move>=0?'+':''}{move.toFixed(2)}%</b> from open to close.</p>
   <dl>{[['Trades',s.count],['Won',s.winRate==null?'—':s.winRate.toFixed(0)+'%'],['Average win',s.avgWin==null?'—':money(s.avgWin)],['Average loss',s.avgLoss==null?'—':money(s.avgLoss)],['Worst slide',money(-s.drawdown)],['Charges',money(s.fees)]].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+  <Notes label={s.net>0?'Keep it going':'Worth another read'} slugs={s.net>0?['money-management','trend']:['position-sizing-formulas-and-drawdown-math','money-management','trendlines']}/>
   <button type="button" className="rp-go" onClick={onNew}><Icon name="retry" size={15}/>Replay another day</button>
  </div>;
 }
@@ -140,7 +142,7 @@ export default function Replay({active}){
  useEffect(()=>{if(done)setPlaying(false);},[done]);
 
  const order=o=>{
-  try{const account=place(session.account,o,barAt(session.tracks[o.symbol],now));setSession({...session,account});return '';}
+  try{if(o.kind==='option'||o.kind==='index')throw Error('Not available.');if(o.side==='sell'&&(session.account.positions[o.symbol]?.qty??0)<o.qty)throw Error('No short selling. You can only sell shares you hold.');const account=place(session.account,o,barAt(session.tracks[o.symbol],now));setSession({...session,account});return '';}
   catch(e){return e.message;}
  };
  const quick=side=>{const t=session.tracks[session.active];setError(order({symbol:t.symbol,side,qty:t.lot,kind:t.kind,strike:t.strike,type:t.type,expiry:t.expiry}));};
@@ -212,12 +214,9 @@ export default function Replay({active}){
    <section className="rp-chart">
     <div className="rp-tabs">
      {Object.values(session.tracks).map(t=><button type="button" key={t.symbol} aria-pressed={session.active===t.symbol} onClick={()=>setSession({...session,active:t.symbol})}><b>{t.symbol}</b><span>{num(done?t.bars.at(-1).close:prices[t.symbol])}</span></button>)}
-     {main.kind==='index'&&!done&&<button type="button" className="add" onClick={()=>setAdding(!adding)} aria-expanded={adding}><Icon name="plus" size={12}/>Option</button>}
     </div>
-    {adding&&!done&&<div className="rp-add"><label>Strike<input type="number" step={50} placeholder={atm} value={strike} onChange={e=>setStrike(e.target.value)}/></label><button type="button" onClick={()=>addOption('CE')}>Add call (CE)</button><button type="button" onClick={()=>addOption('PE')}>Add put (PE)</button></div>}
     {error&&<p className="rp-error" role="alert">{error}</p>}
     {track.modelled&&<p className="rp-fine">No traded prices were available for this contract, so these are calculated from the index.</p>}
-    {track.kind==='index'&&<p className="rp-fine">NIFTY trades here like a future, in lots of {track.lot}.</p>}
     <PriceChart key={session.id+track.symbol+hide+done} candles={candles} markers={markers} levels={levels} intraday length={(hide?0:track.context?.length??0)+track.bars.length} height={440} label={track.symbol+' replay chart'}/>
    </section>
    <aside className="rp-side">

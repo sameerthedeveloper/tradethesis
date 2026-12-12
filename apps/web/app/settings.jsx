@@ -3,6 +3,7 @@ import {useEffect,useState} from 'react';
 import {getPrefs,savePrefs,factory} from '@tradethesis/core/prefs.mjs';
 import {getMine} from '@tradethesis/core/mine.mjs';
 import Icon from './icons';
+import {setTheme,useTheme} from './theming';
 const money=n=>'₹'+Number(n).toLocaleString('en-IN');
 const drawingKeys=()=>Object.keys(localStorage).filter(k=>k.startsWith('algo-draw:'));
 
@@ -41,6 +42,7 @@ function Draft({value,onSave,...props}){
 
 export default function Settings({config,connected,connecting,onConnect,onChange,counts,onClearChats,onClearPrompts,onAi}){
  const [prefs,setPrefs]=useState(getPrefs),[saved,setSaved]=useState(false),[data,setData]=useState({mine:0,drawings:0});
+ const theme=useTheme();
  const refresh=()=>setData({mine:getMine().length,drawings:drawingKeys().length});
  useEffect(refresh,[]);
  useEffect(()=>{if(!saved)return;const t=setTimeout(()=>setSaved(false),1600);return()=>clearTimeout(t);},[saved]);
@@ -66,6 +68,7 @@ export default function Settings({config,connected,connecting,onConnect,onChange
     <label className="set-money">₹<Draft type="number" min="100" aria-label="Default capital in rupees" value={prefs.capital} onSave={v=>set({capital:v}).capital}/></label>
     <div className="chips">{[10000,25000,50000,100000].map(v=><button type="button" key={v} aria-pressed={prefs.capital===v} onClick={()=>set({capital:v})}>{money(v)}</button>)}</div>
    </Row>
+   <Row label="Appearance" help="System follows your computer."><Choice label="Appearance" value={theme} onChange={t=>{setTheme(t);setSaved(true);}} options={[['system','System'],['light','Light'],['dark','Dark']]}/></Row>
    <Row label="Favourite stock" help="NSE symbol shown first."><Draft className="set-symbol" aria-label="Favourite stock symbol" maxLength={20} value={prefs.symbol} onSave={v=>set({symbol:v}).symbol}/></Row>
    <Row label="Trading style" help="What the strategy screens open with."><Choice label="Trading style" value={prefs.style} onChange={style=>set({style})} options={[['1D','Daily'],['5m','Intraday 5m'],['15m','15m'],['30m','30m']]}/></Row>
   </Section>
@@ -75,7 +78,7 @@ export default function Settings({config,connected,connecting,onConnect,onChange
    <Row label="AI assistant" help={aiError||'Uses your own sign-in. Claude Code needs `claude`; ChatGPT needs OpenAI’s `codex`, signed in with `codex login`.'}>
     <Choice label="AI assistant" value={ai?.chosen??'auto'} onChange={pickAi} options={[['auto','Automatic'],['claude','Claude Code',!ai?.found.claude],['codex','ChatGPT',!ai?.found.codex],['off','Off']]}/>
    </Row>
-   <Row label="Use AI in chat" help="Understands free-text questions and explains results. Your messages and recent chat are sent to the AI you picked. News sentiment and web research use it whenever it is on.">
+   <Row label="Use AI in chat" help="Understands free-text questions and explains results. Your messages, recent chat and related Second brain notes are sent to the AI you picked, including from the Live desk and options desk. News sentiment and web research use it whenever it is on.">
     <Status on={!!ai?.active} yes={ai?.active==='codex'?'ChatGPT':'Claude Code'} no={ai?.chosen==='off'?'Off':'Not found'}/>
     <label className="switch"><input type="checkbox" role="switch" checked={prefs.useClaude&&!!config?.claude} disabled={!config?.claude} onChange={e=>set({useClaude:e.target.checked})}/><span/>{prefs.useClaude&&config?.claude?'On':'Off'}</label>
    </Row>
@@ -93,7 +96,7 @@ export default function Settings({config,connected,connecting,onConnect,onChange
    <Row label="Real orders" help="This app is for practice. It cannot buy or sell anything."><Status on={false} no="Always off"/></Row>
   </Section>
 
-  <Section number="05" title="Your data" about="Everything here lives in this browser.">
+  <Section number="05" title="Your data" about="Saved in a database file where the app runs, with a working copy in this browser.">
    <Row label="Backup" help="Download chats, strategies, drawings and settings as one file."><button type="button" onClick={backup}><Icon name="download" size={14}/>Download backup</button></Row>
    {erase('Chat history',counts.chats,onClearChats,'all chats')}
    {erase('Saved prompts',counts.prompts,onClearPrompts,'all saved prompts')}

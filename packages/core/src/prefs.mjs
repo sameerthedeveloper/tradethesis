@@ -1,5 +1,5 @@
 // Your defaults, kept in this browser.
-export const factory={capital:10000,symbol:'RELIANCE',style:'1D',source:'auto',useClaude:true,terse:true};
+export const factory={capital:10000,symbol:'TCS',style:'1D',source:'auto',useClaude:true,terse:true};
 export function cleanPrefs(p){
  const capital=Math.round(Number(p?.capital)),symbol=String(p?.symbol??'').trim().toUpperCase();
  return {

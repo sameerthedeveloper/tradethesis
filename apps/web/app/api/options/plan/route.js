@@ -2,6 +2,7 @@ import {claudeOptions,claudeAvailable,withTerse} from '@tradethesis/core/claude.
 import {chainStats,expiryTime,STEP} from '@tradethesis/core/options.mjs';
 import {cleanPlan,cleanAdvice} from '@tradethesis/core/optionai.mjs';
 import {marketFacts} from '@tradethesis/core/live.mjs';
+import {pages} from '@tradethesis/core/brain.mjs';
 import {aiName} from '@tradethesis/core/ai.mjs';
 import {loadChain} from '../../../../lib/niftychain.mjs';
 import {find,candles,latest} from '../../../../lib/market.mjs';
@@ -48,7 +49,8 @@ export async function POST(req){
    for(const e of new Set(held.map(p=>p.expiry)))chains[e]??=(await loadChain(e)).rows;
    facts.positions=held.map(p=>({...p,priceNow:chains[p.expiry]?.find(r=>r.strike===p.strike)?.[p.type]?.ltp??null}));
   }
-  const reply=await withTerse(body.terse,()=>claudeOptions(mode,facts));
+  const notes=await pages(mode==='exit'?['options-position-management','money-management']:['implied-volatility','money-management']).catch(()=>[]);
+  const reply=await withTerse(body.terse,()=>claudeOptions(mode,facts,notes));
   const base={mode,expiry,spot,read:String(reply.read??'').slice(0,500),at:Date.now(),by:aiName(),simulated:chain.simulated,open:chain.open};
   if(mode==='exit')return json({...base,advice:cleanAdvice(reply,held.map(p=>p.symbol))});
   const offered=(Array.isArray(reply.plans)?reply.plans:[]).slice(0,mode==='review'?1:3);

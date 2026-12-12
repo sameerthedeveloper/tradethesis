@@ -9,6 +9,8 @@ import {backtests,priceAnalysis,summarise,adjustSplits} from '@tradethesis/core/
 import {findings} from '@tradethesis/core/signals.mjs';
 import {addSentiment} from '@tradethesis/core/sentiment.mjs';
 import {news,alerts,broker,load} from '@tradethesis/core/extra.mjs';
+import {nextWorkingDay,decide} from '@tradethesis/core/nextday.mjs';
+import {notesFor,cited} from '@tradethesis/core/brain.mjs';
 import {allowed,json,input} from '../../../lib/http.mjs';
 export const runtime='nodejs';
 export const maxDuration=60;
@@ -94,11 +96,35 @@ async function extra(name,args,say){
  if(points.length)say(`Judging the sentiment of ${points.length} findings`);
  return card({symbol,company,markdown,...await addSentiment(points,judge)});
 }
+// The next day the market opens: today if it is a weekday and not yet 09:15, otherwise the next working day.
+function tradingDay(session,demo){
+ if(demo)return nextWorkingDay(session);
+ const now=ist(Date.now()),day=now.slice(0,10),weekday=new Date(day+'T00:00:00Z').getUTCDay()%6!==0;
+ if(day>session&&weekday&&now.slice(11)<'09:15')return day;
+ return nextWorkingDay(day>session?day:session);
+}
+// /plan is /nextday plus this week's headlines, a next working day and a verdict.
+async function withNews(result,demo,say){
+ const company=(await instruments().catch(()=>[])).find(i=>i.exchange==='NSE'&&i.trading_symbol===result.symbol)?.name||result.symbol;
+ let items={items:[],method:'keywords'},error=null;
+ // Real headlines are never mixed with made-up prices.
+ if(demo)error='Headlines are skipped for demo data.';
+ else try{
+  say(`Reading this week's news about ${company}`);
+  const found=await news(company);
+  if(found.length)say(`Judging the sentiment of ${found.length} headlines`);
+  items=await addSentiment(found,claudeAvailable()?titles=>claudeSentiment(company,titles):null);
+ }catch(e){error=e.message;}
+ const story={...items,error};
+ return {...result,skill:'plan',company,news:story,nextDate:tradingDay(result.session,demo),...decide(result,story)};
+}
 async function skill(message,mode,say){
  const combo=message.trim().match(/^\/(?:india-)?report\b\s*(.*)$/is);
  if(combo)return report(combo[1],mode,say);
  const other=message.trim().match(/^\/(?:india-)?(news|alerts|analyst|insiders|broker)\b\s*(.*)$/is);
  if(other)return extra(other[1].toLowerCase(),other[2],say);
+ const planned=/^\/plan\b/i.test(message.trim());
+ if(planned)message=message.trim().replace(/^\/plan\b/i,'/nextday');
  message=message.replace(/^\/india-(entry|exit|risk)\b/i,'/$1');
  const demo=mode==='demo';
  // The synthetic fixture ends in November 2025, so demo skills default to its last session.
@@ -106,7 +132,10 @@ async function skill(message,mode,say){
  const cmd=parseCommand(message,today)??{name:'help'};
  if(!demo&&cmd.name!=='help'&&!growwEnabled())throw Error('Groww is not configured. Set GROWW_TOTP_TOKEN and GROWW_TOTP_SECRET in .env.local.');
  const load=demo?async(_,interval)=>demoRows(interval):async(symbol,interval,from,to)=>completed(await history(await match(symbol,'NSE'),from,to,interval),interval);
- return {...await runSkill(cmd,load,today,say),source:demo?'Synthetic data':'Groww'};
+ const result=await runSkill(cmd,load,today,say);
+ // Made-up days are always complete.
+ const fixed={...result,...(demo&&result.skill==='nextday'&&{closed:true}),source:demo?'Synthetic data':'Groww'};
+ return planned&&fixed.skill==='nextday'?withNews(fixed,demo,say):fixed;
 }
 // A message that already says everything runs directly, without asking Claude what it means.
 const complete=message=>!/\?\s*$/.test(message)&&!validate(literal(message)).questions.length;
@@ -135,9 +164,14 @@ async function answer(x,say){
   const startsRequest=/^(?:please\s+)?(?:paper\s+)?(?:backtest|simulate)\b/i.test(message);
   if(x.useClaude===true&&!message.startsWith('/')&&!complete(message)&&(turns.length||!startsRequest)){
    say(aiName()+' is working out what you are asking');
-   const reply=await claudeChat(message,turns,ist(Date.now()).slice(0,10));
+   const notes=await notesFor(message).catch(()=>[]);
+   if(notes.length)say(`Reading your notes: ${notes.map(n=>n.title).join(', ')}`);
+   const reply=await claudeChat(message,turns,ist(Date.now()).slice(0,10),notes);
    if(typeof reply.build==='string'){say(aiName()+' is turning your idea into strategy rules');return json({type:'strategy',...await claudeStrategy(reply.build)});}
-   if(typeof reply.run!=='string')return json({type:'text',value:String(reply.reply||'I did not catch that. Try “Backtest SPAL, 10 shares, for a year”.')});
+   if(typeof reply.run!=='string'){
+    const {text,sources}=cited(String(reply.reply||'I did not catch that. Try “Backtest SPAL, 10 shares, for a year”.'),notes);
+    return json({type:'text',value:text,sources});
+   }
    message=interpreted=reply.run.slice(0,1000);
    say(`Running: ${interpreted}`);
   }

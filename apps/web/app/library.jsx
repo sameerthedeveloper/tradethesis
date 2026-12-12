@@ -1,6 +1,7 @@
 'use client';
 import {Fragment,useEffect,useState} from 'react';
 import Icon from './icons';
+import Notes from './notes';
 import {getPrefs} from '@tradethesis/core/prefs.mjs';
 import ModeSwitch from './mode-switch';
 import {PriceChart,EquityChart} from './charts';
@@ -52,6 +53,7 @@ export default function Library({onEdit}){
    {own?<><p className="rule">{sentence(own)}</p><div className="own-actions"><button onClick={()=>onEdit(own)}><Icon name="edit" size={14}/>Open in builder</button><button onClick={()=>{if(window.confirm('Delete “'+own.name+'” from My library?')){setMine(removeMine(own.name));setId(list[0].id);}}}><Icon name="trash" size={14}/>Delete</button></div></>:<><Rule strategy={strategy} values={params} focus={focus}/>
    <div className="knobs">{strategy.params.map(p=><label key={p.key}><span>{p.label}<output>{params[p.key]}</output></span><input id={'param-'+p.key} type="range" min={p.min} max={p.max} step={p.step} value={params[p.key]} onChange={e=>set(p.key,Number(e.target.value))} onFocus={()=>setFocus(p.key)} onBlur={()=>setFocus(null)}/></label>)}
     <label><span>Stop loss<output>{stopPct?stopPct+'%':'off'}</output></span><input type="range" min={0} max={20} value={stopPct} onChange={e=>setStop(Number(e.target.value))}/></label></div></>}
+   <Notes about={strategy.name+' '+(strategy.family??'')+(own?JSON.stringify(own):'')}/>
    <ModeSwitch value={mode} onChange={setMode}/>
    {intraday&&!own&&<p className="notice">These strategies were published for daily charts. On intraday candles their evidence does not apply.</p>}
    <form className="test-bar" onSubmit={e=>{e.preventDefault();setSymbol(typed.trim().toUpperCase());}}>

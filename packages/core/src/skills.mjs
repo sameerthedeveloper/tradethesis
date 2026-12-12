@@ -4,8 +4,11 @@ import {normalize,ist} from './engine.mjs';
 import {charges,positionSize,riskCheck} from './sizing.mjs';
 export {charges,positionSize,riskCheck};
 import {readWhen,stripWritten} from './when.mjs';
+import {nextDay} from './nextday.mjs';
 
 export const commands={
+ plan:'Plan the next working day: levels, entries, stops and the news',
+ nextday:'After the close: tomorrow’s supports, resistances, entries and stop losses',
  trade:'Full ticket: entry, stop, target, size, risk check and odds',
  scan:'Daily chart rules for up to 8 stocks',
  entry:'Did the opening-range breakout trigger?',
@@ -20,7 +23,7 @@ export const commands={
  broker:'Paper orders: ticket, approve, flatten',
  report:'PDF report: backtests, price analysis, fundamentals and news'
 };
-const aliases={scanner:'scan',budget:'size',timemachine:'odds',help:'help'};
+const aliases={tomorrow:'nextday',eod:'nextday',aftermarket:'nextday',scanner:'scan',budget:'size',timemachine:'odds',help:'help'};
 const dms=86400000,iso=t=>new Date(t).toISOString().slice(0,10);
 const minuteOf=t=>{const s=ist(t);return +s.slice(11,13)*60+ +s.slice(14,16);};
 const clock=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
@@ -37,7 +40,7 @@ export function parseCommand(text,today){
  rest=rest.replace(/\b(?:(\d{4}-\d{2}-\d{2})|(\d{1,2})[\/-](\d{1,2})[\/-](\d{4}))\b/,(_,a,d,mo,y)=>{date=a??y+'-'+mo.padStart(2,'0')+'-'+d.padStart(2,'0');return ' ';});
  let capital=null;
  rest=rest.replace(/(?:₹|\bRs\.?\s*|\bINR\s*)?\b(\d[\d,]*(?:\.\d+)?)(k)?\s*(?:Rs\b|INR\b|rupees\b|₹)?(?![\w&-])/i,(_,n,k)=>{capital=Number(n.replaceAll(',',''))*(k?1000:1);return ' ';});
- const filler=new Set(['ON','WITH','CAPITAL','BUDGET','FOR','AND','TODAY','RS','INR','NSE']);
+ const filler=new Set(['ON','WITH','CAPITAL','BUDGET','FOR','AND','TODAY','TOMORROW','RS','INR','NSE']);
  const symbols=[...new Set(rest.toUpperCase().split(/[\s,]+/).filter(s=>/^[A-Z0-9][A-Z0-9&-]{0,19}$/.test(s)&&!filler.has(s)))].slice(0,8);
  if(date&&(!Number.isFinite(Date.parse(date))||iso(Date.parse(date))!==date||date>today))return {name,symbols,capital,date,error:'Use a real date that is today or earlier.'};
  return {name,symbols,capital:capital??10000,date};
@@ -110,6 +113,28 @@ export function scanDaily(bars){
  return {close:last,change:100*(last/c[n-2]-1),rsi:now,hits,thin:last<20||last*bars[n-1].v<5e7,asOf:ist(bars[n-1].t).slice(0,10)};
 }
 
+// The daily candle for a session can arrive a day late, so the latest one is rebuilt from its 5-minute candles.
+async function afterMarket(cmd,load,date,today,say){
+ const symbol=cmd.symbols[0],day=t=>ist(t).slice(0,10),upTo=rows=>normalize(rows).filter(b=>day(b.t)<=date);
+ say(`Fetching a year of daily candles for ${symbol}`);
+ const daily=upTo(await load(symbol,'1day',iso(Date.parse(date)-400*dms),date));
+ say('Reading the latest session');
+ const recent=upTo(await load(symbol,'5minute',iso(Date.parse(date)-7*dms),date)).filter(b=>{const m=minuteOf(b.t);return m>=555&&m<930;});
+ const last=recent.length?day(recent.at(-1).t):null;
+ const session=recent.filter(b=>day(b.t)===last);
+ const bars=[...daily];
+ let closed=true;
+ if(last&&(!bars.length||day(bars.at(-1).t)<last)){
+  bars.push({t:session[0].t,o:session[0].o,h:Math.max(...session.map(b=>b.h)),l:Math.min(...session.map(b=>b.l)),c:session.at(-1).c,v:session.reduce((s,b)=>s+b.v,0)});
+  closed=last<today||minuteOf(session.at(-1).t)>=920;
+ }
+ say('Marking supports and resistances');
+ const result=nextDay(bars,cmd.capital);
+ // IST wall-clock time is passed as if it were UTC so the chart axis reads in IST.
+ const candles=bars.slice(-90).map(b=>({time:day(b.t),open:b.o,high:b.h,low:b.l,close:b.c}));
+ return {type:'skill',skill:'nextday',symbol,date,session:day(bars.at(-1).t),closed,capital:cmd.capital,candles,...result};
+}
+
 // load(symbol, interval, from, to) returns raw candle rows.
 export async function runSkill(cmd,load,today,say=()=>{}){
  if(cmd.name==='help')return {type:'skill',skill:'help',commands};
@@ -126,6 +151,7 @@ export async function runSkill(cmd,load,today,say=()=>{}){
   }
   return {type:'skill',skill:'scan',date,rows};
  }
+ if(cmd.name==='nextday')return afterMarket(cmd,load,date,today,say);
  const symbol=cmd.symbols[0];say(`Fetching 5-minute candles for ${symbol}`);
  const bars=upTo(await load(symbol,'5minute',since,date));
  say(`Looking for an opening-range breakout on ${date}`);

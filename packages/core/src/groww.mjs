@@ -46,6 +46,16 @@ async function api(path,query,retry=true){
  if(!response.ok)throw Error('Groww returned HTTP '+response.status+(response.status===401?' (check token expiry)':''));
  const body=await response.json();if(body.status!=='SUCCESS'||!body.payload)throw Error('Groww did not return data');return body.payload;
 }
+// Sends one request that changes something (an order). It is never repeated on its own: a retry could buy twice.
+export async function post(path,body){
+ if(!growwEnabled())throw Error('Set GROWW_TOTP_TOKEN and GROWW_TOTP_SECRET privately in the server environment.');
+ const access=await token();
+ let response;try{response=await fetch('https://api.groww.in'+path,{method:'POST',headers:{Accept:'application/json','Content-Type':'application/json',Authorization:'Bearer '+access,'X-API-VERSION':'1.0'},body:JSON.stringify(body),signal:AbortSignal.timeout(15000),redirect:'error'});}catch{throw Error('Could not confirm the request reached Groww.');}
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok||data.status!=='SUCCESS')throw Error('Groww refused the order (HTTP '+response.status+')'+(data.error?.message?': '+String(data.error.message).slice(0,160):''));
+ return data.payload;
+}
+export const get=(path,query={})=>api(path,query);
 export function csvLine(s){return [...s.matchAll(/(?:^|,)(?:"((?:[^"]|"")*)"|([^,]*))/g)].map(m=>m[1]?.replaceAll('""','"')??m[2]);}
 export async function instruments(){
  return remember('instrument-master',3600000,async()=>{
@@ -90,10 +100,10 @@ export function trimSpike(r){
  const [,open,high,low,close]=r,top=Math.max(open,close),bottom=Math.min(open,close);
  return high>top*1.35||low<bottom*.65?r.with(2,high>top*1.35?top:high).with(3,low<bottom*.65?bottom:low):r;
 }
-export async function history(i,from,to,interval){
+export async function history(i,from,to,interval,ttl=5*60000){
  const span=interval==='5minute'?28:175, extra=interval==='1day'?48:0;
  const start=Date.parse(from+'T00:00:00Z')-extra*dayMs,end=Date.parse(to+'T00:00:00Z');
- return remember([i.groww_symbol,from,to,interval].join(':'),5*60000,async()=>{
+ return remember([i.groww_symbol,from,to,interval].join(':'),ttl,async()=>{
   const rows=[];for(let at=start;at<=end;at+=span*dayMs){
    const last=Math.min(end,at+(span-1)*dayMs);
    const payload=await api('/v1/historical/candles',{exchange:i.exchange,segment:'CASH',groww_symbol:i.groww_symbol,start_time:ist(at).slice(0,10)+' 09:15:00',end_time:ist(last).slice(0,10)+' 15:30:00',candle_interval:interval});
