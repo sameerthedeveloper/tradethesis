@@ -13,10 +13,13 @@ const desk=[
  ['wide','A report you can keep','Backtests, price analysis, fundamentals and news for one stock, in one PDF.','/report TCS']
 ];
 const steps=[
- ['Paste the command','Open Terminal, paste, press return. It downloads and builds the app on your computer.'],
- ['Find the icon','A small chart appears in your menu bar. Click it to open the lab.'],
- ['Bring your AI','Already signed in to Claude Code or ChatGPT’s Codex? It is picked up. No new subscription.']
+ ['Open Terminal','On a Mac, press Cmd and Space, type Terminal, press return. On Linux, open any terminal.'],
+ ['Paste the install command','It installs what is missing (Homebrew, Node.js 22, Apple’s command line tools, Claude Code), then TradeThesis. Tools you already have are left alone. Homebrew may ask for your Mac password.','install'],
+ ['Open the app','A chart icon appears in your menu bar. Click it, then Open TradeThesis. The app lives at 127.0.0.1:3737 and only your computer can reach it. On Linux there is no icon, so use this command.','~/.tradethesis/bin/tradethesis open'],
+ ['Choose your AI','The AI reads plain requests and explains results. It runs under your own account. Pick one in the menu bar or in Settings, or skip it: backtests, charts and tickets work without.','ai'],
+ ['Add live prices, if you want them','Demo data works straight away, with no keys. For real NSE candles, add your Groww TOTP token and secret from the menu bar under Edit data keys. They stay in a private file on your computer.','~/.tradethesis/keys.env']
 ];
+const ais=[['Claude Code','Installed for you. Run claude once and sign in.','claude'],['ChatGPT','Install Codex, then sign in.','npm install -g @openai/codex && codex login'],['No AI','Add TRADETHESIS_NO_AI=1 before bash in the install command.','']];
 
 const halal=[
  ['Allah has permitted trade and has forbidden interest.','Quran 2:275'],
@@ -71,9 +74,20 @@ export default function Landing(){
   </section>
 
   <section id="install" className="steps">
-   <h2>Three steps, a few minutes</h2>
-   <ol>{steps.map(([title,text])=><li key={title}><h3>{title}</h3><p>{text}</p></li>)}</ol>
-   <InstallCommand/>
+   <h2>Install and set up<br/><em>in about five minutes</em></h2>
+   <ol>{steps.map(([title,text,extra])=><li key={title}>
+    <div><h3>{title}</h3><p>{text}</p></div>
+    <div className="step-extra">
+     {extra==='install'?<InstallCommand/>
+     :extra==='ai'?<ul className="ais">{ais.map(([n,t,c])=><li key={n}><b>{n}</b><span>{t}</span>{c&&<code>{c}</code>}</li>)}</ul>
+     :extra?<code className="line">{extra}</code>:null}
+    </div>
+   </li>)}</ol>
+   <div className="after">
+    <p><b>Update</b>Run the same install command again. Your data and keys are kept.</p>
+    <p><b>Stop or remove</b>Use the menu bar icon to stop or quit. To remove the app, run <code>~/.tradethesis/bin/tradethesis uninstall</code>.</p>
+    <p><b>Stuck</b>Open View log in the menu bar, or run <code>~/.tradethesis/bin/tradethesis logs</code>.</p>
+   </div>
   </section>
 
   <section id="limits" className="limits">
